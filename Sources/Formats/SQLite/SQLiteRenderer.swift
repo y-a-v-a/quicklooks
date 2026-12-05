@@ -207,9 +207,19 @@ enum SQLiteRenderer {
     /// Opened with `immutable=1`: the sandbox lets us read the file Quick Look
     /// hands over but not create the `-shm` next to it that a WAL database
     /// otherwise needs, and immutable skips locking and journals entirely.
+    ///
+    /// The file is untrusted: it may be a download that only looks like a
+    /// database. So SQL stored in its schema gets no access to functions with
+    /// side effects, cell sizes are checked before they are believed, and no
+    /// single value over `maxValueBytes` is loaded.
     private final class Connection {
 
-        struct Failure: Error { let message: String }
+        static let maxValueBytes: Int32 = 64 << 20
+
+        struct Failure: Error {
+            let message: String
+            var tooBig = false
+        }
 
         private var db: OpaquePointer?
         private var deadline = CFAbsoluteTime.infinity
@@ -232,6 +242,10 @@ enum SQLiteRenderer {
                 let me = Unmanaged<Connection>.fromOpaque(context!).takeUnretainedValue()
                 return CFAbsoluteTimeGetCurrent() > me.deadline ? 1 : 0
             }, Unmanaged.passUnretained(self).toOpaque())
+
+            sqlite3_limit(db, SQLITE_LIMIT_LENGTH, Connection.maxValueBytes)
+            try? query("PRAGMA trusted_schema = OFF")
+            try? query("PRAGMA cell_size_check = ON")
         }
 
         deinit { sqlite3_close(db) }
@@ -253,6 +267,7 @@ enum SQLiteRenderer {
                 case SQLITE_ROW: if !row(statement) { return }
                 case SQLITE_DONE: return
                 case SQLITE_INTERRUPT: throw Failure(message: "timed out")
+                case SQLITE_TOOBIG: throw Failure(message: String(cString: sqlite3_errmsg(db)), tooBig: true)
                 default: throw Failure(message: String(cString: sqlite3_errmsg(db)))
                 }
             }
@@ -322,17 +337,27 @@ enum SQLiteRenderer {
 
     // MARK: - sections
 
-    /// Virtual tables keep their data in ordinary tables named after them —
-    /// FTS5's `notes_data`, `notes_idx` and so on. Maps each of those to the
-    /// virtual table that owns it, so they can be folded away.
+    /// The tables each virtual-table module creates to hold its data, as
+    /// `<name>_<suffix>`. Only these fold away: a table that merely starts
+    /// with a virtual table's name, like `notes_archive` next to an FTS
+    /// table `notes`, is the user's own.
+    private static let shadowSuffixes: [String: [String]] = [
+        "fts5": ["data", "idx", "content", "docsize", "config"],
+        "fts4": ["content", "segments", "segdir", "docsize", "stat"],
+        "fts3": ["content", "segments", "segdir", "docsize", "stat"],
+        "rtree": ["node", "rowid", "parent"],
+        "rtree_i32": ["node", "rowid", "parent"],
+        "geopoly": ["node", "rowid", "parent"]
+    ]
+
+    /// Maps each shadow table to the virtual table that owns it.
     private static func shadowOwners(_ schema: [SchemaEntry]) -> [String: String] {
-        let virtual = schema.filter {
-            $0.type == "table" && $0.sql?.uppercased().hasPrefix("CREATE VIRTUAL TABLE") == true
-        }.map(\.name)
+        let tables = Set(schema.filter { $0.type == "table" }.map(\.name))
         var owners: [String: String] = [:]
-        for entry in schema where entry.type == "table" && !virtual.contains(entry.name) {
-            if let owner = virtual.first(where: { entry.name.hasPrefix($0 + "_") }) {
-                owners[entry.name] = owner
+        for entry in schema where entry.type == "table" {
+            guard let module = virtualModule(entry)?.lowercased() else { continue }
+            for suffix in shadowSuffixes[module] ?? [] where tables.contains("\(entry.name)_\(suffix)") {
+                owners["\(entry.name)_\(suffix)"] = entry.name
             }
         }
         return owners
@@ -521,6 +546,7 @@ enum SQLiteRenderer {
         var headers: [String] = []
         var rows: [[Cell]] = []
         var totalColumns = 0
+        var unread: String?
         do {
             try db.query("SELECT * FROM \(quote(table)) LIMIT \(limit)", seconds: seconds) { s in
                 if headers.isEmpty {
@@ -533,12 +559,17 @@ enum SQLiteRenderer {
                 return true
             }
         } catch let failure as Connection.Failure {
-            out.t("  rows unreadable: \(failure.message)\n", PreviewStyle.error)
-            return
+            // Rows read before the failure are still worth showing.
+            unread = failure.tooBig
+                ? "holds a value over \(formatBytes(Connection.maxValueBytes)), too large to show"
+                : "unreadable: \(failure.message)"
         } catch {
+            unread = "unreadable"
+        }
+        guard !headers.isEmpty else {
+            if let unread { out.t("  first row \(unread)\n", PreviewStyle.error) }
             return
         }
-        guard !headers.isEmpty else { return }
 
         let shown = rows.map { $0.map(display) }
         let widths = headers.indices.map { c in
@@ -565,6 +596,10 @@ enum SQLiteRenderer {
             out.t("\n", PreviewStyle.punct)
         }
 
+        if let unread {
+            out.t("  next row \(unread)\n", PreviewStyle.error)
+            return
+        }
         var notes: [String] = []
         if case .exact(let n) = count {
             if n > rows.count {

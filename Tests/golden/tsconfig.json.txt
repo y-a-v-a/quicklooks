@@ -1,0 +1,84 @@
+[punct] tsconfig.json
+[dim]   •  17 lines  •  491 bytes  •  read as JSON with comments\n\n 1  
+[punct] {\n
+[dim]  2  
+[punct]   
+[comment] // JSONC behind a .json name, as tsc and VS Code write it.
+[punct] \n
+[dim]  3  
+[punct]   
+[key] "compilerOptions"
+[punct] : {\n
+[dim]  4  
+[punct]     
+[key] "target"
+[punct] : 
+[string] "ES2022"
+[punct] ,\n
+[dim]  5  
+[punct]     
+[key] "module"
+[punct] : 
+[string] "nodenext"
+[punct] , 
+[comment] /* inline block comment */
+[punct] \n
+[dim]  6  
+[punct]     
+[key] "strict"
+[punct] : 
+[literal] true
+[punct] ,\n
+[dim]  7  
+[punct]     
+[key] "outDir"
+[punct] : 
+[string] "dist"
+[punct] ,\n
+[dim]  8  
+[punct]     
+[key] "paths"
+[punct] : { 
+[key] "@/*"
+[punct] : [
+[string] "./src/*"
+[punct] ] },   
+[comment] // a // inside a string is not a comment
+[punct] \n
+[dim]  9  
+[punct]     
+[key] "url"
+[punct] : 
+[string] "https://example.com/a//b"
+[punct] ,\n
+[dim] 10  
+[punct]     
+[comment] /*
+[punct] \n
+[dim] 11  
+[comment]      * A multi-line block comment
+[punct] \n
+[dim] 12  
+[comment]      * holding "quotes" and { braces }.
+[punct] \n
+[dim] 13  
+[comment]      */
+[punct] \n
+[dim] 14  
+[punct]     
+[key] "maxNodeModuleJsDepth"
+[punct] : 
+[number] 2
+[punct] ,\n
+[dim] 15  
+[punct]   },\n
+[dim] 16  
+[punct]   
+[key] "exclude"
+[punct] : [
+[string] "node_modules"
+[punct] , 
+[string] "dist"
+[punct] ,],\n
+[dim] 17  
+[punct] }\n

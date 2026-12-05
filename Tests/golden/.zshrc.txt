@@ -1,0 +1,82 @@
+[punct] .zshrc
+[dim]   •  15 lines  •  431 bytes\n\n 1  
+[comment] #!/usr/bin/env zsh
+[punct] \n
+[dim]  2  
+[comment] # Shell startup file: comments, $variables, NAME= assignments, keywords.
+[punct] \n
+[dim]  3  
+[literal] export
+[punct]  
+[key] PATH
+[punct] =
+[string] "$HOME/.local/bin:$PATH"
+[punct] \n
+[dim]  4  
+[literal] export
+[punct]  
+[key] EDITOR
+[punct] =
+[plain] vim
+[punct] \n
+[dim]  5  
+[key] HISTSIZE
+[punct] =
+[number] 100000
+[punct] \n
+[dim]  6  
+[literal] setopt
+[plain]  HIST_IGNORE_DUPS   
+[comment] # trailing comment
+[punct] \n
+[dim]  7  
+[literal] alias
+[plain]  ll=
+[string] 'ls -lah'
+[punct] \n
+[dim]  8  
+[plain] echo 
+[string] "issue #42 is not a comment"
+[plain]  url#anchor 
+[tag] ${PWD:-/}
+[plain]  
+[tag] $#
+[plain]  
+[tag] $?
+[punct] \n
+[dim]  9  
+[punct] \n
+[dim] 10  
+[literal] if
+[plain]  [[ -d 
+[string] "$HOME/.cargo"
+[plain]  ]]; 
+[literal] then
+[punct] \n
+[dim] 11  
+[punct]   
+[literal] source
+[plain]  
+[string] "$HOME/.cargo/env"
+[punct] \n
+[dim] 12  
+[literal] fi
+[punct] \n
+[dim] 13  
+[punct] \n
+[dim] 14  
+[literal] for
+[plain]  f 
+[literal] in
+[plain]  ~/.zsh/*.zsh; 
+[literal] do
+[plain]  
+[literal] source
+[plain]  
+[string] "$f"
+[plain] ; 
+[literal] done
+[punct] \n
+[dim] 15  
+[plain] it's an apostrophe, not a string
+[punct] \n

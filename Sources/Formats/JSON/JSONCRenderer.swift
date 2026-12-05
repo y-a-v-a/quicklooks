@@ -27,7 +27,8 @@ enum JSONCRenderer {
         let totalBytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
         let data = try handle.read(upToCount: maxBytes) ?? Data()
         let clipped = (totalBytes ?? 0) > data.count
-        let text = String(decoding: data, as: UTF8.self)
+        let decoded = try TextSource.decode(data, truncated: false)
+        let text = decoded.text
 
         var problem: String?
         if dialect == .jsonc, !clipped {
@@ -39,7 +40,7 @@ enum JSONCRenderer {
             }
         }
         return render(text: text, url: url, totalBytes: totalBytes, clipped: clipped,
-                      note: dialect.label, problem: problem)
+                      note: [dialect.label, decoded.note].compactMap { $0 }.joined(separator: ", "), problem: problem)
     }
 
     /// For a `.json` file the strict parser rejected and the lenient one
@@ -62,7 +63,9 @@ enum JSONCRenderer {
         let body = NSMutableAttributedString()
         let gutter = String(lineCount).count
         var line = 1
-        body.t(String(format: "%\(gutter)d  ", line), PreviewStyle.dim)
+        TextSource.writeGutter(line, width: gutter, into: body)
+        var lineStart = body.length
+        var cutLines = false
 
         // Tokens can span lines (block comments), so newlines inside any run
         // get their line number here rather than in a per-line loop.
@@ -70,9 +73,11 @@ enum JSONCRenderer {
             var start = run.startIndex
             for n in run.indices where run[n].isNewline {
                 if n > start { body.t(String(run[start..<n]), color) }
+                if TextSource.cutLine(in: body, from: lineStart) { cutLines = true }
                 line += 1
                 body.t("\n", PreviewStyle.punct)
-                body.t(String(format: "%\(gutter)d  ", line), PreviewStyle.dim)
+                TextSource.writeGutter(line, width: gutter, into: body)
+                lineStart = body.length
                 start = n + 1
             }
             if start < run.endIndex { body.t(String(run[start...]), color) }
@@ -112,16 +117,15 @@ enum JSONCRenderer {
             }
             i = j
         }
+        if TextSource.cutLine(in: body, from: lineStart) { cutLines = true }
         body.t("\n", PreviewStyle.punct)
 
-        let header = NSMutableAttributedString()
-        header.t(url.lastPathComponent, PreviewStyle.punct)
-        header.t("  \u{2022}  \(lineCount) line\(lineCount == 1 ? "" : "s")", PreviewStyle.dim)
-        if let totalBytes {
-            header.t("  \u{2022}  \(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file))", PreviewStyle.dim)
-        }
-        header.t("  \u{2022}  \(note)", PreviewStyle.dim)
-        header.t(truncated ? "  \u{2022}  truncated\n\n" : "\n\n", PreviewStyle.dim)
+        var facts = ["\(lineCount) line\(lineCount == 1 ? "" : "s")"]
+        if let totalBytes { facts.append(formatBytes(totalBytes)) }
+        facts.append(note)
+        if cutLines { facts.append("long lines cut") }
+        if truncated { facts.append("truncated") }
+        let header = reportHeader(url, size: nil, facts)
         if let problem { header.t(problem + "\n\n", PreviewStyle.error) }
 
         header.append(body)

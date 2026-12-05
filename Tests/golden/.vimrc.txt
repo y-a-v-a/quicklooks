@@ -1,0 +1,24 @@
+[punct] .vimrc
+[dim]   •  6 lines  •  207 bytes\n\n1  
+[comment] " Vimscript: a leading " is a comment, anywhere else a string.
+[punct] \n
+[dim] 2  
+[plain] set number
+[punct] \n
+[dim] 3  
+[plain] set tabstop=
+[number] 4
+[plain]  shiftwidth=
+[number] 4
+[punct] \n
+[dim] 4  
+[plain] let g:mapleader = 
+[string] ","
+[punct] \n
+[dim] 5  
+[plain] nnoremap <leader>w :w<CR>   " part of the mapping, so not a comment
+[punct] \n
+[dim] 6  
+[plain] echo 
+[string] "a string"
+[punct] \n

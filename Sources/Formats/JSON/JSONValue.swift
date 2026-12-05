@@ -196,24 +196,32 @@ struct JSONParser {
         throw Failure.syntax(index: start, message: "unterminated string")
     }
 
+    /// The JSON grammar and nothing looser: `01`, `.5`, `1.` and `+1` are
+    /// what other parsers reject, so the preview must not call them valid.
     private mutating func parseNumber() throws -> String {
         let start = i
+        func isDigit(_ k: Int) -> Bool {
+            guard k < c.count, let ascii = c[k].asciiValue else { return false }
+            return ascii >= 0x30 && ascii <= 0x39
+        }
+        func skipDigits() { while isDigit(i) { i += 1 } }
+
         if i < c.count, c[i] == "-" { i += 1 }
-        while i < c.count, c[i].isNumber { i += 1 }
+        guard isDigit(i) else { throw Failure.syntax(index: start, message: "not a JSON value") }
+        if c[i] == "0" { i += 1 } else { skipDigits() }
+        if isDigit(i) { throw Failure.syntax(index: start, message: "a number cannot start with 0") }
         if i < c.count, c[i] == "." {
             i += 1
-            while i < c.count, c[i].isNumber { i += 1 }
+            guard isDigit(i) else { throw Failure.syntax(index: i, message: "expected a digit after .") }
+            skipDigits()
         }
         if i < c.count, c[i] == "e" || c[i] == "E" {
             i += 1
             if i < c.count, c[i] == "+" || c[i] == "-" { i += 1 }
-            while i < c.count, c[i].isNumber { i += 1 }
+            guard isDigit(i) else { throw Failure.syntax(index: i, message: "expected a digit in the exponent") }
+            skipDigits()
         }
-        let text = String(c[start..<i])
-        guard !text.isEmpty, Double(text) != nil else {
-            throw Failure.syntax(index: start, message: "not a JSON value")
-        }
-        return text
+        return String(c[start..<i])
     }
 
     private mutating func expect(_ word: String) throws {
