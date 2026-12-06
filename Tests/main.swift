@@ -6,6 +6,9 @@
 //   qltest --golden        only compare the samples with Tests/golden
 //   qltest --damaged [--seed <n>] [--iterations <n>]
 //                          only the damaged copies, fonts included
+//
+// A wrong option, or an iteration count below 1, ends with exit status 64
+// before anything is rendered.
 //   qltest render <kind> <file>
 //   qltest mutate <file> <seed> <iteration> <out>
 //
@@ -438,8 +441,68 @@ func sqliteFixture(_ name: String, _ sql: String) -> URL {
 
 // MARK: - golden files
 
-let update = arguments.contains("--update")
-let onlyGolden = arguments.contains("--golden")
+/// Every option is checked before the first child starts, so a mistyped run
+/// stops with exit status 64 and never reports checks it did not make.
+struct Options {
+    var update = false
+    var onlyGolden = false
+    var onlyDamaged = false
+    var seed: UInt64 = 20260101
+    var iterations = 150
+
+    static let usage = """
+        usage: qltest [--golden | --update | --damaged] [--seed <n>] [--iterations <n>]
+          --seed        a whole number, 0 or more
+          --iterations  damaged copies of each sample, 1 or more
+        """
+
+    struct Invalid: Error { let reason: String }
+
+    init(_ arguments: [String]) throws {
+        var rest = arguments[...]
+        func value(of name: String) throws -> String {
+            guard let value = rest.popFirst() else { throw Invalid(reason: "\(name) needs a value") }
+            return value
+        }
+        while let argument = rest.popFirst() {
+            switch argument {
+            case "--update": update = true
+            case "--golden": onlyGolden = true
+            case "--damaged": onlyDamaged = true
+            case "--seed":
+                let text = try value(of: argument)
+                guard let number = UInt64(text) else { throw Invalid(reason: "--seed \(text) is not a whole number") }
+                seed = number
+            case "--iterations":
+                let text = try value(of: argument)
+                guard let number = Int(text), number > 0 else {
+                    throw Invalid(reason: "--iterations \(text) is not a number above 0")
+                }
+                iterations = number
+            case "-AppleLocale", "-AppleLanguages":
+                _ = try value(of: argument)
+            default:
+                throw Invalid(reason: "unknown argument \(argument)")
+            }
+        }
+        if [update, onlyGolden, onlyDamaged].filter({ $0 }).count > 1 {
+            throw Invalid(reason: "--golden, --update and --damaged do not go together")
+        }
+    }
+}
+
+let options: Options
+do {
+    options = try Options(Array(arguments.dropFirst()))
+} catch let invalid as Options.Invalid {
+    FileHandle.standardError.write(Data("qltest: \(invalid.reason)\n\(Options.usage)\n".utf8))
+    exit(64)
+}
+let update = options.update
+let onlyGolden = options.onlyGolden
+let onlyDamaged = options.onlyDamaged
+let seed = options.seed
+let iterations = options.iterations
 
 print("Samples against Tests/golden")
 let skipped: Set<String> = ["README.md", "sample.sql", ".DS_Store"]
@@ -485,16 +548,22 @@ if update {
     exit(0)
 }
 
-func option(_ name: String) -> String? {
-    guard let at = arguments.firstIndex(of: name), at + 1 < arguments.count else { return nil }
-    return arguments[at + 1]
-}
-let onlyDamaged = arguments.contains("--damaged")
-let seed = option("--seed").flatMap { UInt64($0) } ?? 20260101
-let iterations = option("--iterations").flatMap { Int($0) } ?? 150
-
 if !onlyGolden {
 if !onlyDamaged {
+
+// MARK: - options
+
+print("Options")
+
+for wrong in [["--damaged", "--iterations", "0"], ["--damaged", "--iterations", "-5"], ["--iterations", "many"],
+              ["--iterations"], ["--seed", "-1"], ["--seed", "x"], ["--seed"], ["--golden", "--damaged"],
+              ["--nonsense"], ["render", "nonsense", "file"]] {
+    let outcome = child(wrong)
+    expect("qltest \(wrong.joined(separator: " ")) is a usage error",
+           !outcome.crashed && !outcome.timedOut && outcome.status == 64
+               && !outcome.output.contains("checks passed") && !outcome.output.contains("Damaged copies"),
+           "status \(outcome.status), output: \(outcome.output.prefix(200))")
+}
 
 // MARK: - declared extensions
 
