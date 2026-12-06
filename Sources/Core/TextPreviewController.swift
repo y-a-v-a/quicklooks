@@ -12,14 +12,16 @@ class TextPreviewController: NSViewController, QLPreviewingController {
     private let textView = NSTextView()
     private let scrollView = NSScrollView()
 
-    /// Override. Runs off whatever thread Quick Look calls us on.
-    class func render(url: URL) throws -> NSAttributedString {
+    /// Override. Called on a background thread: rendering a large file takes
+    /// a moment, and the main thread has a view to keep alive meanwhile.
+    nonisolated class func render(url: URL) throws -> NSAttributedString {
         fatalError("subclass must override render(url:)")
     }
 
     /// Override to return false for output laid out in columns, like the
-    /// SQLite row grids, which scroll sideways instead of wrapping.
-    class func wrapsLines(for url: URL) -> Bool { true }
+    /// SQLite row grids, which scroll sideways instead of wrapping. Called on
+    /// the same background thread as `render`.
+    nonisolated class func wrapsLines(for url: URL) -> Bool { true }
 
     override func loadView() {
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 820, height: 620))
@@ -50,8 +52,11 @@ class TextPreviewController: NSViewController, QLPreviewingController {
     }
 
     func preparePreviewOfFile(at url: URL) async throws {
-        let rendered = try Self.render(url: url)
-        if !Self.wrapsLines(for: url) {
+        let previewer = Self.self
+        let rendered = try await Task.detached(priority: .userInitiated) {
+            Rendered(text: try previewer.render(url: url), wraps: previewer.wrapsLines(for: url))
+        }.value
+        if !rendered.wraps {
             let unbounded = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
             textView.maxSize = unbounded
             textView.isHorizontallyResizable = true
@@ -59,7 +64,14 @@ class TextPreviewController: NSViewController, QLPreviewingController {
             textView.textContainer?.containerSize = unbounded
             scrollView.hasHorizontalScroller = true
         }
-        textView.textStorage?.setAttributedString(rendered)
+        textView.textStorage?.setAttributedString(rendered.text)
         textView.scroll(.zero)
     }
+}
+
+/// A finished preview on its way from the rendering thread to the main one.
+/// The rendering thread builds it and lets go, so it is never shared.
+private struct Rendered: @unchecked Sendable {
+    let text: NSAttributedString
+    let wraps: Bool
 }

@@ -1,5 +1,6 @@
 import AppKit
 import Compression
+import zlib
 
 /// Lists what is in a zip, jar, war, tar or tar.gz without unpacking it.
 ///
@@ -80,7 +81,7 @@ enum ArchiveRenderer {
 
     private static func renderGzip(_ url: URL, _ handle: FileHandle, size: Int, maxListed: Int,
                                    maxEntries: Int, deadline: CFAbsoluteTime) throws -> NSAttributedString {
-        guard let gz = try? GzipHeader(handle), let source = try? GzipSource(handle, from: gz.length) else {
+        guard let gz = try? GzipHeader(handle), let source = try? GzipSource(handle, deadline: deadline) else {
             throw NotAnArchive()
         }
         let first = (try? source.read(512)) ?? Data()
@@ -88,6 +89,7 @@ enum ArchiveRenderer {
             var listing = Listing(format: "tar.gz archive")
             source.unread(first)
             Tar.list(source, into: &listing, maxEntries: maxEntries, deadline: deadline)
+            if source.failed, listing.stopped == nil { listing.stopped = "compressed data damaged or cut off" }
             if listing.stopped != nil {
                 listing.stopped! += ", after \(formatBytes(source.consumed)) of \(formatBytes(size)) compressed"
             }
@@ -314,24 +316,14 @@ private enum Zip {
         let comment = (try? r.bytes(min(commentLength, r.remaining))).map { decodeName($0, utf8: false) }
         let eocd = UInt64(tailStart + at)
 
-        if count == 0xFFFF || cdSize == 0xFFFF_FFFF || cdOffset == 0xFFFF_FFFF, at >= 20 {
-            var loc = ByteReader(Data(tail), at: at - 20, bigEndian: false)
-            if try loc.u32() == 0x0706_4B50 {
-                try loc.skip(4)
-                let z64 = try handle.read(at: try loc.u64(), upTo: 56)
-                var z = ByteReader(z64, bigEndian: false)
-                if try z.u32() == 0x0606_4B50 {
-                    try z.skip(28)
-                    count = try z.u64()
-                    cdSize = try z.u64()
-                    cdOffset = try z.u64()
-                }
-            }
+        if count == 0xFFFF || cdSize == 0xFFFF_FFFF || cdOffset == 0xFFFF_FFFF, at >= 20,
+           let zip64 = try? zip64End(handle, locator: Data(tail[(at - 20)..<at])) {
+            (count, cdSize, cdOffset) = zip64
         }
 
         // Self-extracting archives and zips glued behind something else keep
         // offsets relative to where the zip started, not the file.
-        if cdSize <= eocd, (try handle.read(at: cdOffset, upTo: 4)) != Data([0x50, 0x4B, 1, 2]) {
+        if cdSize <= eocd, (try? handle.read(at: cdOffset, upTo: 4)) != Data([0x50, 0x4B, 1, 2]) {
             cdOffset = eocd - cdSize
         }
 
@@ -339,7 +331,7 @@ private enum Zip {
         listing.declaredCount = Int(clamping: count)
         listing.comment = comment
         let cap: UInt64 = 64 << 20
-        let directory = try handle.read(at: cdOffset, upTo: Int(min(cdSize, cap)))
+        let directory = (try? handle.read(at: cdOffset, upTo: Int(min(cdSize, cap)))) ?? Data()
         if cdSize > cap { listing.stopped = "central directory larger than \(formatBytes(cap))" }
 
         var d = ByteReader(directory, bigEndian: false)
@@ -359,6 +351,19 @@ private enum Zip {
             listing.entries.append(entry)
         }
         return listing
+    }
+
+    /// Count, size and offset of the central directory from the zip64 end
+    /// record the locator points at. Throws when either is not where it
+    /// should be; the caller then keeps what the ordinary end record said.
+    private static func zip64End(_ handle: FileHandle, locator: Data) throws -> (UInt64, UInt64, UInt64) {
+        var loc = ByteReader(locator, bigEndian: false)
+        guard try loc.u32() == 0x0706_4B50 else { throw ByteReader.OutOfBounds() }
+        try loc.skip(4)
+        var z = ByteReader(try handle.read(at: try loc.u64(), upTo: 56), bigEndian: false)
+        guard try z.u32() == 0x0606_4B50 else { throw ByteReader.OutOfBounds() }
+        try z.skip(28)
+        return (try z.u64(), try z.u64(), try z.u64())
     }
 
     private static func entry(_ d: inout ByteReader) throws -> ArchiveRenderer.Entry {
@@ -455,14 +460,33 @@ private protocol ByteSource: AnyObject {
     func skip(_ count: UInt64) throws
 }
 
+/// Thrown by a source that ran out of time, so a listing can say it stopped
+/// for that and not because the archive is damaged.
+private struct DeadlinePassed: Error {}
+
 private final class FileSource: ByteSource {
+
+    struct PastEnd: Error {}
+
     let handle: FileHandle
+    private let end: UInt64
+
     init(_ handle: FileHandle) {
         self.handle = handle
+        end = (try? handle.seekToEnd()) ?? .max
         try? handle.seek(toOffset: 0)
     }
+
     func read(_ count: Int) throws -> Data { try handle.read(upToCount: count) ?? Data() }
-    func skip(_ count: UInt64) throws { try handle.seek(toOffset: try handle.offset() + count) }
+
+    /// A seek past the end succeeds, and the next read then looks like a
+    /// clean end of archive. So a member that claims more data than the file
+    /// holds has to fail here.
+    func skip(_ count: UInt64) throws {
+        let (target, overflow) = try handle.offset().addingReportingOverflow(count)
+        guard !overflow, target <= end else { throw PastEnd() }
+        try handle.seek(toOffset: target)
+    }
 }
 
 private enum Tar {
@@ -474,10 +498,16 @@ private enum Tar {
         return sum == stored && sum != 256
     }
 
-    /// Octal text, or GNU's base-256 for sizes past 8 GB.
+    /// Octal text, or GNU's base-256 for sizes past 8 GB. nil for a base-256
+    /// value that does not fit in 63 bits: no file is that large, and the
+    /// arithmetic on member sizes relies on it.
     static func octal(_ field: ArraySlice<UInt8>) -> UInt64? {
         if let first = field.first, first & 0x80 != 0 {
-            return field.dropFirst().reduce(UInt64(first & 0x7F)) { $0 << 8 | UInt64($1) }
+            let bytes = [first & 0x7F] + field.dropFirst()
+            guard bytes.dropLast(8).allSatisfy({ $0 == 0 }), bytes.suffix(8).first.map({ $0 < 0x80 }) ?? true else {
+                return nil
+            }
+            return bytes.suffix(8).reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
         }
         let digits = field.drop { $0 == 32 || $0 == 0 }.prefix { $0 >= 48 && $0 <= 55 }
         guard !digits.isEmpty else { return field.allSatisfy { $0 == 0 || $0 == 32 } ? 0 : nil }
@@ -544,7 +574,7 @@ private enum Tar {
                 if !path.isEmpty, path != "." {
                     listing.entries.append(ArchiveRenderer.Entry(
                         path: path, size: isDirectory || isLink ? 0 : size,
-                        date: octal(block[136..<148]).map { Date(timeIntervalSince1970: TimeInterval($0)) },
+                        date: octal(block[136..<148]).flatMap { $0 < 100_000_000_000 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil },
                         isDirectory: isDirectory, linkTarget: target))
                 }
                 // Hard links and directories carry no data, whatever size says.
@@ -552,6 +582,8 @@ private enum Tar {
                     try source.skip(padded)
                 }
             }
+        } catch is DeadlinePassed {
+            listing.stopped = "time limit reached"
         } catch {
             listing.stopped = "archive damaged or truncated"
         }
@@ -574,7 +606,6 @@ private enum Tar {
 // MARK: - gzip
 
 private struct GzipHeader {
-    let length: Int
     let originalName: String?
     let modified: Date?
 
@@ -597,41 +628,51 @@ private struct GzipHeader {
         originalName = flags & 8 != 0 ? try cString() : nil
         if flags & 16 != 0 { _ = try cString() }
         if flags & 2 != 0 { try r.skip(2) }
-        length = r.offset
         modified = mtime > 0 ? Date(timeIntervalSince1970: TimeInterval(mtime)) : nil
     }
 }
 
-/// Inflates a gzip member as a stream. `consumed` is how much of the
-/// compressed file has been read, for saying how far a listing got.
+/// Inflates a gzip file as a stream, one member after the other: tools like
+/// bgzip and `cat a.gz b.gz` write several, and gunzip reads them as one.
+/// `consumed` is how much of the compressed file has been read, for saying
+/// how far a listing got.
+///
+/// This is zlib and not the Compression framework, whose decoder swallows
+/// whatever follows the end of a deflate stream: there is then no telling
+/// where the next member starts. zlib also checks each member's CRC.
 private final class GzipSource: ByteSource {
 
     struct Failed: Error {}
 
+    private static let inputSize = 64 << 10
+    private static let outputSize = 256 << 10
+
     private let handle: FileHandle
-    private let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
-    private let input = UnsafeMutablePointer<UInt8>.allocate(capacity: 64 << 10)
-    private let output = UnsafeMutablePointer<UInt8>.allocate(capacity: 256 << 10)
+    private let deadline: CFAbsoluteTime
+    private let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
+    private let input = UnsafeMutablePointer<UInt8>.allocate(capacity: GzipSource.inputSize)
+    private let output = UnsafeMutablePointer<UInt8>.allocate(capacity: GzipSource.outputSize)
+    private var streamOpen = false
     private var pending: [UInt8] = []
     private var head = 0
     private var inputDone = false
     private var finished = false
     private(set) var failed = false
-    private(set) var consumed: UInt64
+    private(set) var consumed: UInt64 = 0
 
-    init(_ handle: FileHandle, from offset: Int) throws {
+    init(_ handle: FileHandle, deadline: CFAbsoluteTime) throws {
         self.handle = handle
-        consumed = UInt64(offset)
-        try handle.seek(toOffset: UInt64(offset))
-        guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
-            stream.deallocate(); input.deallocate(); output.deallocate()
-            throw Failed()
-        }
-        stream.pointee.src_size = 0
+        self.deadline = deadline
+        stream.initialize(to: z_stream())
+        try handle.seek(toOffset: 0)
+        // 15 is the largest window, and adding 16 makes zlib read the gzip
+        // header and trailer itself.
+        streamOpen = inflateInit2_(stream, 15 + 16, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK
+        guard streamOpen else { throw Failed() }
     }
 
     deinit {
-        compression_stream_destroy(stream)
+        if streamOpen { inflateEnd(stream) }
         stream.deallocate()
         input.deallocate()
         output.deallocate()
@@ -639,34 +680,49 @@ private final class GzipSource: ByteSource {
 
     private var available: Int { pending.count - head }
 
+    /// Reads more of the file behind whatever input zlib has not used yet.
+    private func refill() throws {
+        let left = Int(stream.pointee.avail_in)
+        if left > 0 { memmove(input, stream.pointee.next_in, left) }
+        let chunk = try handle.read(upToCount: GzipSource.inputSize - left) ?? Data()
+        chunk.copyBytes(to: input + left, count: chunk.count)
+        stream.pointee.next_in = input
+        stream.pointee.avail_in = UInt32(left + chunk.count)
+        consumed += UInt64(chunk.count)
+        inputDone = chunk.isEmpty
+    }
+
+    /// Every caller loops on this, so the deadline is checked here: skipping
+    /// one member of a tar.gz can mean inflating gigabytes.
     private func fill() throws {
-        if stream.pointee.src_size == 0, !inputDone {
-            let chunk = try handle.read(upToCount: 64 << 10) ?? Data()
-            chunk.copyBytes(to: input, count: chunk.count)
-            stream.pointee.src_ptr = UnsafePointer(input)
-            stream.pointee.src_size = chunk.count
-            consumed += UInt64(chunk.count)
-            inputDone = chunk.isEmpty
-        }
-        stream.pointee.dst_ptr = output
-        stream.pointee.dst_size = 256 << 10
-        let status = compression_stream_process(stream, inputDone ? Int32(COMPRESSION_STREAM_FINALIZE.rawValue) : 0)
-        let produced = (256 << 10) - stream.pointee.dst_size
+        if CFAbsoluteTimeGetCurrent() > deadline { throw DeadlinePassed() }
+        if stream.pointee.avail_in == 0, !inputDone { try refill() }
+        stream.pointee.next_out = output
+        stream.pointee.avail_out = UInt32(GzipSource.outputSize)
+        let status = inflate(stream, Z_NO_FLUSH)
+        let produced = GzipSource.outputSize - Int(stream.pointee.avail_out)
         if head > 1 << 20 {
             pending.removeFirst(head)
             head = 0
         }
         pending.append(contentsOf: UnsafeBufferPointer(start: output, count: produced))
+
         switch status {
-        case COMPRESSION_STATUS_END: finished = true
-        case COMPRESSION_STATUS_ERROR:
+        case Z_OK:
+            break
+        case Z_STREAM_END:
+            if stream.pointee.avail_in < 2, !inputDone { try refill() }
+            let another = stream.pointee.avail_in >= 2
+                && stream.pointee.next_in[0] == 0x1F && stream.pointee.next_in[1] == 0x8B
+            if !another || inflateReset(stream) != Z_OK { finished = true }
+        case Z_BUF_ERROR:
+            // No progress: the file ended inside a member.
+            finished = true
+            failed = true
+        default:
+            finished = true
             failed = true
             throw Failed()
-        default:
-            if produced == 0, inputDone {                              // input ran out before the end marker
-                finished = true
-                failed = true
-            }
         }
     }
 

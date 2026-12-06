@@ -1,0 +1,69 @@
+[punct] sample.json
+[dim]   •  object, 14 keys  •  451 bytes\n\n
+[punct] {\n  
+[key] "name"
+[punct] : 
+[string] "quicklooks"
+[punct] ,\n  
+[key] "version"
+[punct] : 
+[string] "1.0.0"
+[punct] ,\n  
+[key] "exact_float"
+[punct] : 
+[number] 1.0
+[punct] ,\n  
+[key] "exponent"
+[punct] : 
+[number] 1e3
+[punct] ,\n  
+[key] "big"
+[punct] : 
+[number] 12345678901234567890
+[punct] ,\n  
+[key] "negative_zero"
+[punct] : 
+[number] -0.0
+[punct] ,\n  
+[key] "unicode_escape"
+[punct] : 
+[string] "café — dash"
+[punct] ,\n  
+[key] "escaped"
+[punct] : 
+[string] "tab\\there \\"quoted\\" back\\\\slash"
+[punct] ,\n  
+[key] "empty_object"
+[punct] : {},\n  
+[key] "empty_array"
+[punct] : [],\n  
+[key] "nested"
+[punct] : {\n    
+[key] "a"
+[punct] : {\n      
+[key] "b"
+[punct] : {\n        
+[key] "c"
+[punct] : [\n          
+[number] 1
+[punct] ,\n          
+[number] 2
+[punct] ,\n          
+[number] 3
+[punct] \n        ]\n      }\n    }\n  },\n  
+[key] "flags"
+[punct] : [\n    
+[literal] true
+[punct] ,\n    
+[literal] false
+[punct] ,\n    
+[literal] null
+[punct] \n  ],\n  
+[key] "zzz_last"
+[punct] : 
+[string] "author order, not alphabetical"
+[punct] ,\n  
+[key] "aaa_first"
+[punct] : 
+[string] "should stay after zzz_last"
+[punct] \n}\n

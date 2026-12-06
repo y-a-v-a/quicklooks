@@ -3,8 +3,12 @@ import AppKit
 /// One palette for every previewer, so a .jsonl and a .yaml sitting next to
 /// each other in Finder look like they came from the same tool.
 enum PreviewStyle {
-    static let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
-    static let monoBold = NSFont.monospacedSystemFont(ofSize: 12, weight: .bold)
+    static let fontSize = CGFloat(PreviewConfig.shared.fontSize)
+    static let mono = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+    static let monoBold = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .bold)
+
+    /// A measurement that was chosen beside 12-point text, at the size in use.
+    static func scaled(_ points: CGFloat) -> CGFloat { (points * fontSize / 12).rounded() }
     static let key = NSColor.systemBlue
     static let string = NSColor.systemRed
     static let number = NSColor.systemPurple

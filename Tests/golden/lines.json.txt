@@ -1,0 +1,67 @@
+[punct] lines.json
+[dim]   •  3 records  •  294 bytes  •  read as JSONL\n\n── 1 ────────────────────────\n
+[punct] {\n  
+[key] "event"
+[punct] : 
+[string] "start"
+[punct] ,\n  
+[key] "ok"
+[punct] : 
+[literal] true
+[punct] ,\n  
+[key] "tags"
+[punct] : [\n    
+[string] "a"
+[punct] ,\n    
+[string] "b"
+[punct] \n  ],\n  
+[key] "ts"
+[punct] : 
+[string] "2026-06-25T06:39:30.875Z"
+[punct] \n}\n\n
+[dim] ── 3 ────────────────────────\n
+[punct] {\n  
+[key] "event"
+[punct] : 
+[string] "config"
+[punct] ,\n  
+[key] "nested"
+[punct] : {\n    
+[key] "a"
+[punct] : [\n      
+[number] 1
+[punct] ,\n      
+[number] 2.0
+[punct] ,\n      
+[literal] null
+[punct] \n    ],\n    
+[key] "z"
+[punct] : 
+[number] 1
+[punct] \n  },\n  
+[key] "ok"
+[punct] : 
+[literal] true
+[punct] ,\n  
+[key] "ts"
+[punct] : 
+[string] "2026-06-25T06:39:31.002Z"
+[punct] \n}\n\n
+[dim] ── 4 ────────────────────────\n
+[punct] {\n  
+[key] "event"
+[punct] : 
+[string] "stop"
+[punct] ,\n  
+[key] "ok"
+[punct] : 
+[literal] false
+[punct] ,\n  
+[key] "reason"
+[punct] : 
+[string] "not valid as one document: three top-level values"
+[punct] ,\n  
+[key] "ts"
+[punct] : 
+[string] "2026-06-25T06:39:32.117Z"
+[punct] \n}\n\n

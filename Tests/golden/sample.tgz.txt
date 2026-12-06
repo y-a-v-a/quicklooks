@@ -1,0 +1,15 @@
+[punct] sample.tgz
+[dim]   •  1 KB  •  tar.gz archive  •  3 files  •  1 KB unpacked\n\n
+[punct*] ENTRIES\n
+[number]    294 bytes
+[punct]   2026-09-07 13:58  
+[plain] lines.json
+[punct] \n
+[number]    436 bytes
+[punct]   2026-09-06 19:36  
+[plain] sample.jsonl
+[punct] \n
+[number]    491 bytes
+[punct]   2026-09-26 08:23  
+[plain] tsconfig.json
+[punct] \n
