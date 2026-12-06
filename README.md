@@ -56,6 +56,27 @@ Sample files with the awkward cases live in `samples/`. `Tests/run.sh` renders
 every one of them and compares the result with a recorded copy; see
 [Tests](#tests).
 
+## Configuration
+
+Previews use a 14-point monospaced font. To change the size, create
+`~/.config/quicklooks/config.json`:
+
+```sh
+mkdir -p ~/.config/quicklooks
+echo '{ "fontSize": 16 }' > ~/.config/quicklooks/config.json
+qlmanage -r && qlmanage -r cache
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `fontSize` | `14` | text size in points, held to 9–36 |
+
+The file is read once when a previewer starts, so reset Quick Look as above
+after a change. A file that is missing or wrong is ignored, and a setting that
+is not a number keeps its default. The previewers are sandboxed; an entitlement
+in `build-quicklooks.sh` lets them read that one folder and nothing else
+outside the file being previewed.
+
 ## Why this is needed at all
 
 Most of these files resolve to a perfectly good type that simply has no
@@ -143,13 +164,15 @@ The host app exists only because an extension must ship inside an app, and a
 UTI must be declared by something LaunchServices knows about. One appex can
 claim several types, which is how `.ini` and `.toml` share a previewer. Each
 links with `-e _NSExtensionMain` rather than `main` — the one part that is not
-plist wiring — and is ad-hoc signed with App Sandbox on. Nothing declares
+plist wiring — and is ad-hoc signed with App Sandbox on, plus read-only access
+to `~/.config/quicklooks/`. Nothing declares
 `CFBundleDocumentTypes`, so your editor stays the default opener.
 
 | Path | Role |
 | --- | --- |
 | `build-quicklooks.sh` | builds, signs and installs everything |
 | `Sources/App/` | the host app |
+| `Sources/Core/PreviewConfig.swift` | reads `~/.config/quicklooks/config.json` |
 | `Sources/Core/PreviewStyle.swift` | shared palette and the `t()` append helper |
 | `Sources/Core/TextPreviewController.swift` | scrolling monospace view, base class |
 | `Sources/Core/TextSource.swift` | reads and decodes a text file once, for every line-based format |
@@ -162,7 +185,7 @@ plist wiring — and is ad-hoc signed with App Sandbox on. Nothing declares
 | `Sources/Formats/Dotfile/` | text sniffing, and filename → renderer |
 | `Tests/` | the test runner, and the recorded output of every sample |
 
-Every extension is compiled with the four `Core/` files; the rest it lists
+Every extension is compiled with the five `Core/` files; the rest it lists
 itself in the `EXTENSIONS` array, by path relative to `Sources/`. Formats
 reuse each other's renderers, the dotfile previewer most of all, so a folder
 groups code by format, not by extension. Adding a format takes a folder with a
@@ -302,6 +325,8 @@ The child runs with a fixed locale and time zone.
   run, and must render or be refused within 4 seconds without crashing. A
   failure prints the command that rebuilds the file. `--damaged` runs this
   part and the samples only, with any seed and count, and includes the fonts.
+- **Configuration.** A wrong, empty or missing config file gives the defaults,
+  and the font size is held to its range.
 - **Declared extensions.** Every extension `DotfileRenderer.swift` highlights
   must be in `CONFIG_EXTS` or `SOURCE_EXTS` in `build-quicklooks.sh`.
 

@@ -65,7 +65,7 @@ EXTENSIONS=(
   "LogPreviewer:log:com.apple.log:Formats/Log/LogRenderer.swift Formats/Log/LogPreviewViewController.swift"
   "FontPreviewer:font:nl.vincentbruijn.woff2,nl.vincentbruijn.woff:Formats/Font/FontRenderer.swift Formats/Font/FontPreviewViewController.swift"
 )
-SHARED="Core/PreviewStyle.swift Core/TextPreviewController.swift Core/TextSource.swift Core/ByteReader.swift"
+SHARED="Core/PreviewConfig.swift Core/PreviewStyle.swift Core/TextPreviewController.swift Core/TextSource.swift Core/ByteReader.swift"
 
 # Extensions nothing on macOS declares, so they resolve to dyn.* and reach no
 # previewer at all — not even a public.data claim. Declared below as two types
@@ -487,6 +487,10 @@ cat > "$ENTS" <<'PLIST'
     <true/>
     <key>com.apple.security.files.user-selected.read-only</key>
     <true/>
+    <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+    <array>
+        <string>/.config/quicklooks/</string>
+    </array>
 </dict>
 </plist>
 PLIST

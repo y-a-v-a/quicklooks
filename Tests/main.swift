@@ -496,6 +496,22 @@ let iterations = option("--iterations").flatMap { Int($0) } ?? 150
 if !onlyGolden {
 if !onlyDamaged {
 
+// MARK: - configuration
+
+print("Configuration")
+
+func config(_ json: String) -> PreviewConfig { PreviewConfig.parse(Data(json.utf8)) }
+expect("no config file gives the defaults",
+       PreviewConfig.load(from: scratch.appendingPathComponent("missing.json")) == PreviewConfig())
+expect("config font size is read", config("{\"fontSize\": 16}").fontSize == 16)
+expect("config font size may have a fraction", config("{\"fontSize\": 13.5}").fontSize == 13.5)
+expect("config font size is held to 9...36",
+       config("{\"fontSize\": 2}").fontSize == 9 && config("{\"fontSize\": 400}").fontSize == 36)
+for wrong in ["", "not json", "[16]", "{\"fontSize\": \"16\"}", "{\"fontSize\": true}", "{\"fontSize\": null}",
+              "{\"other\": 1}"] {
+    expect("config \(wrong.isEmpty ? "that is empty" : wrong) gives the defaults", config(wrong) == PreviewConfig())
+}
+
 // MARK: - declared extensions
 
 print("Declared extensions")
