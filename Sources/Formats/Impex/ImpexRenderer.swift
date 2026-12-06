@@ -16,21 +16,13 @@ enum ImpexRenderer {
 
     static func render(url: URL, maxBytes: Int = 4 << 20, maxLines: Int = 5000,
                        maxAlignedRows: Int = 1000, maxCellWidth: Int = 48) throws -> NSAttributedString {
-        let totalBytes = fileSize(url)
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        let prefix = try handle.read(upToCount: maxBytes) ?? Data()
-        if prefix.prefix(8192).contains(0) { throw XMLRenderer.NotText() }
-
-        let source = XMLHighlighter.decode(prefix, truncated: (totalBytes ?? 0) > prefix.count, maxLines: maxLines)
-        let lines = source.lines.map { $0.hasSuffix("\r") ? String($0.dropLast()) : $0 }
+        let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
+        let lines = source.lines
         let (kinds, quoted) = classify(lines)
         let widths = alignment(lines, kinds, maxRows: maxAlignedRows, maxCell: maxCellWidth)
 
-        let body = NSMutableAttributedString()
-        let gutter = String(max(lines.count, 1)).count
-        for (n, line) in lines.enumerated() {
-            body.t(String(format: "%\(gutter)d  ", n + 1), PreviewStyle.dim)
+        let headers = kinds.filter { $0 == .header }.count
+        return source.document(url, facts: ["\(headers) header\(headers == 1 ? "" : "s")"]) { n, line, body in
             switch kinds[n] {
             case .blank: break
             case .comment: body.t(line, PreviewStyle.comment)
@@ -39,19 +31,7 @@ enum ImpexRenderer {
             case .continuation: writeContinuation(line, insideQuote: quoted[n], into: body)
             case .header, .data: writeRow(line, header: kinds[n] == .header, widths: widths[n], into: body)
             }
-            body.t("\n", PreviewStyle.punct)
         }
-
-        let headers = kinds.filter { $0 == .header }.count
-        var facts = ["\(lines.count) line\(lines.count == 1 ? "" : "s")"]
-        if let totalBytes { facts.append(formatBytes(totalBytes)) }
-        facts.append("\(headers) header\(headers == 1 ? "" : "s")")
-        if let note = source.note { facts.append(note) }
-        if source.truncated { facts.append("truncated") }
-        let out = reportHeader(url, size: nil, facts)
-        out.append(body)
-        if source.truncated { out.t("\n\u{2026} remainder not shown\n", PreviewStyle.dim) }
-        return out
     }
 
     // MARK: - structure

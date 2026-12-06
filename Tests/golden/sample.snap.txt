@@ -1,0 +1,33 @@
+[punct] sample.snap
+[dim]   •  9 lines  •  130 bytes\n\n1  
+[comment] // Jest Snapshot v1, https://goo.gl/fbAQLP
+[punct] \n
+[dim] 2  
+[punct] \n
+[dim] 3  
+[plain] exports[
+[string] `Checkout renders 1`
+[plain] ] = `
+[punct] \n
+[dim] 4  
+[plain] <div
+[punct] \n
+[dim] 5  
+[punct]   
+[plain] className=
+[string] "checkout"
+[punct] \n
+[dim] 6  
+[plain] >
+[punct] \n
+[dim] 7  
+[punct]   
+[plain] Total: 
+[number] 42
+[punct] \n
+[dim] 8  
+[plain] </div>
+[punct] \n
+[dim] 9  
+[plain] `;
+[punct] \n

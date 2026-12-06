@@ -21,7 +21,7 @@ enum MarkdownCode {
         var inBlock = false
         for (n, line) in code.components(separatedBy: "\n").enumerated() {
             if n > 0 { out.t("\n", PreviewStyle.plain) }
-            inBlock = PlainTextRenderer.scanLine(Array(line), syntax, inBlock: inBlock, into: out)
+            inBlock = PlainTextRenderer.scanLine(line, syntax, inBlock: inBlock, into: out)
         }
         let whole = NSRange(location: 0, length: out.length)
         out.addAttribute(.font, value: MarkdownStyle.code, range: whole)

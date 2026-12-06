@@ -1,0 +1,124 @@
+[punct] sample.xml
+[dim]   •  14 lines  •  855 bytes\n\n 1  
+[punct] <?
+[tag] xml
+[punct]  
+[key] version
+[punct] =
+[string] "1.0"
+[punct]  
+[key] encoding
+[punct] =
+[string] "UTF-8"
+[punct] ?>\n
+[dim]  2  
+[comment] <!-- Spring-style config. The comment holds <bean id="fake"/> markup
+[punct] \n
+[dim]  3  
+[comment]      that must stay green, across two lines. -->
+[punct] \n
+[dim]  4  
+[punct] <
+[tag] beans
+[punct]  
+[key] xmlns
+[punct] =
+[string] "http://www.springframework.org/schema/beans"
+[punct] \n
+[dim]  5  
+[punct]        
+[key] xmlns:xsi
+[punct] =
+[string] "http://www.w3.org/2001/XMLSchema-instance"
+[punct] \n
+[dim]  6  
+[punct]        
+[key] xsi:schemaLocation
+[punct] =
+[string] "http://www.springframework.org/schema/beans
+[punct] \n
+[dim]  7  
+[string]                            http://www.springframework.org/schema/beans/spring-beans.xsd"
+[punct] >\n
+[dim]  8  
+[plain]     
+[punct] <
+[tag] bean
+[punct]  
+[key] id
+[punct] =
+[string] "dataSource"
+[punct]  
+[key] class
+[punct] =
+[string] "org.example.Pool"
+[punct]  
+[key] destroy-method
+[punct] =
+[string] 'close'
+[punct] >\n
+[dim]  9  
+[plain]         
+[punct] <
+[tag] property
+[punct]  
+[key] name
+[punct] =
+[string] "url"
+[punct]  
+[key] value
+[punct] =
+[string] "jdbc:mysql://db?a=1&amp;b=2"
+[punct] />\n
+[dim] 10  
+[plain]         
+[punct] <
+[tag] property
+[punct]  
+[key] name
+[punct] =
+[string] "query"
+[punct] ><
+[tag] value
+[punct] ><![CDATA[
+[plain] SELECT * FROM t WHERE a < 3 AND b > 1
+[punct] ]]></
+[tag] value
+[punct] ></
+[tag] property
+[punct] >\n
+[dim] 11  
+[plain]         
+[punct] <
+[tag] description
+[punct] >
+[plain] Tom 
+[tag] &amp;
+[plain]  Jerry
+[tag] &apos;
+[plain] s pool, not &unknown entity
+[punct] </
+[tag] description
+[punct] >\n
+[dim] 12  
+[plain]     
+[punct] </
+[tag] bean
+[punct] >\n
+[dim] 13  
+[plain]     
+[punct] <
+[tag] çafé
+[punct]  
+[key] naïve
+[punct] =
+[string] "日本語"
+[punct] >
+[plain] Unicode names are fine
+[punct] </
+[tag] çafé
+[punct] >\n
+[dim] 14  
+[punct] </
+[tag] beans
+[punct] >\n

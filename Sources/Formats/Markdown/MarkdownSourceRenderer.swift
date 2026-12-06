@@ -12,33 +12,11 @@ import AppKit
 enum MarkdownSourceRenderer {
 
     static func render(url: URL, maxBytes: Int = 2 << 20, maxLines: Int = 5000) throws -> NSAttributedString {
-        let size = fileSize(url) ?? 0
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        let data = try handle.read(upToCount: maxBytes) ?? Data()
-        let text = (String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? "")
-            .replacingOccurrences(of: "\r\n", with: "\n")
-
-        var lines = text.components(separatedBy: "\n")
-        if lines.last == "" { lines.removeLast() }
-        let truncated = size > data.count || lines.count > maxLines
-        lines = Array(lines.prefix(maxLines))
-
+        let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
         var writer = LineWriter()
-        let body = NSMutableAttributedString()
-        let gutter = String(max(lines.count, 1)).count
-        for (n, line) in lines.enumerated() {
-            body.t(String(format: "%\(gutter)d  ", n + 1), PreviewStyle.dim)
+        return source.document(url) { n, line, body in
             writer.write(Array(line), isFirst: n == 0, into: body)
-            body.t("\n", PreviewStyle.punct)
         }
-
-        var facts = ["\(lines.count.formatted()) line\(lines.count == 1 ? "" : "s")"]
-        if truncated { facts.append("truncated") }
-        let out = reportHeader(url, size: size, facts)
-        out.append(body)
-        if truncated { out.t("\u{2026} remainder not shown\n", PreviewStyle.dim) }
-        return out
     }
 }
 
@@ -79,7 +57,7 @@ private struct LineWriter {
                 fence = nil
                 out.t(line, PreviewStyle.punct)
             } else if let syntax = open.syntax {
-                inBlockComment = PlainTextRenderer.scanLine(c, syntax, inBlock: inBlockComment, into: out)
+                inBlockComment = PlainTextRenderer.scanLine(line, syntax, inBlock: inBlockComment, into: out)
             } else {
                 out.t(line, PreviewStyle.string)
             }

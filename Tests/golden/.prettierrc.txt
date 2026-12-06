@@ -1,0 +1,21 @@
+[punct] .prettierrc
+[dim]   •  5 lines  •  111 bytes  •  read as JSON with comments\n\n1  
+[punct] {\n
+[dim] 2  
+[punct]   
+[comment] // JSON or YAML under one name; this one is JSON with a comment.
+[punct] \n
+[dim] 3  
+[punct]   
+[key] "semi"
+[punct] : 
+[literal] false
+[punct] ,\n
+[dim] 4  
+[punct]   
+[key] "singleQuote"
+[punct] : 
+[literal] true
+[punct] ,\n
+[dim] 5  
+[punct] }\n

@@ -1,0 +1,266 @@
+[punct] sample.plist
+[dim]   •  38 lines  •  1 KB\n\n 1  
+[punct] <?
+[tag] xml
+[punct]  
+[plain] version
+[punct] =
+[string] "1.0"
+[punct]  
+[plain] encoding
+[punct] =
+[string] "UTF-8"
+[punct] ?>\n
+[dim]  2  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+[punct] \n
+[dim]  3  
+[punct] <
+[tag] plist
+[punct]  
+[plain] version
+[punct] =
+[string] "1.0"
+[punct] >\n
+[dim]  4  
+[comment] <!-- A comment with <key>markup</key> that must stay green,
+[punct] \n
+[dim]  5  
+[comment]      spanning two lines. -->
+[punct] \n
+[dim]  6  
+[punct] <
+[tag] dict
+[punct] >\n
+[dim]  7  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Label
+[punct] </
+[tag] key
+[punct] >\n
+[dim]  8  
+[plain] 	
+[punct] <
+[tag] string
+[punct] >
+[string] nl.vincentbruijn.sample
+[punct] </
+[tag] string
+[punct] >\n
+[dim]  9  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] ProgramArguments
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 10  
+[plain] 	
+[punct] <
+[tag] array
+[punct] >\n
+[dim] 11  
+[plain] 		
+[punct] <
+[tag] string
+[punct] >
+[string] /bin/sh
+[punct] </
+[tag] string
+[punct] >\n
+[dim] 12  
+[plain] 		
+[punct] <
+[tag] string
+[punct] >
+[string] -c
+[punct] </
+[tag] string
+[punct] >\n
+[dim] 13  
+[plain] 		
+[punct] <
+[tag] string
+[punct] >
+[string] test -f ~/.done 
+[tag] &amp;&amp;
+[string]  echo "ok" 
+[tag] &lt;
+[string]  /dev/null
+[punct] </
+[tag] string
+[punct] >\n
+[dim] 14  
+[plain] 	
+[punct] </
+[tag] array
+[punct] >\n
+[dim] 15  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Script
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 16  
+[plain] 	
+[punct] <
+[tag] string
+[punct] ><![CDATA[
+[string] if [ "$a" < "$b" ]; then echo <string>; fi
+[punct] ]]></
+[tag] string
+[punct] >\n
+[dim] 17  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] RunAtLoad
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 18  
+[plain] 	
+[punct] <
+[literal*] true
+[punct] />\n
+[dim] 19  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] KeepAlive
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 20  
+[plain] 	
+[punct] <
+[literal*] false
+[punct] />\n
+[dim] 21  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] StartInterval
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 22  
+[plain] 	
+[punct] <
+[tag] integer
+[punct] >
+[number] 3600
+[punct] </
+[tag] integer
+[punct] >\n
+[dim] 23  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Nice
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 24  
+[plain] 	
+[punct] <
+[tag] real
+[punct] >
+[number] -2.5
+[punct] </
+[tag] real
+[punct] >\n
+[dim] 25  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Updated
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 26  
+[plain] 	
+[punct] <
+[tag] date
+[punct] >
+[literal] 2026-09-26T12:00:00Z
+[punct] </
+[tag] date
+[punct] >\n
+[dim] 27  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Icon
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 28  
+[plain] 	
+[punct] <
+[tag] data
+[punct] >\n
+[dim] 29  	iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
+[punct] \n
+[dim] 30  	nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==
+[punct] \n
+[dim] 31  	
+[punct] </
+[tag] data
+[punct] >\n
+[dim] 32  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Multi
+[punct] \n
+[dim] 33  
+[key] line key
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 34  
+[plain] 	
+[punct] <
+[tag] string
+[punct] >
+[string] Unicode: café, 日本語, emoji 🍺
+[punct] </
+[tag] string
+[punct] >\n
+[dim] 35  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Empty
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 36  
+[plain] 	
+[punct] <
+[tag] dict
+[punct] />\n
+[dim] 37  
+[punct] </
+[tag] dict
+[punct] >\n
+[dim] 38  
+[punct] </
+[tag] plist
+[punct] >\n

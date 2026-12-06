@@ -1,0 +1,63 @@
+[punct] sample.log
+[dim]   •  1 KB  •  15 lines  •  3 errors  •  1 warning\n\n 1  
+[punct] 2026-09-26T10:15:01,112 
+[key] INFO
+[plain]   [main] Server startup in 5231 ms
+[punct] \n
+[dim]  2  
+[punct] 2026-09-26T10:15:02,004 
+[dim] DEBUG
+[plain]  [pool-1] cache warmed: 1200 entries
+[punct] \n
+[dim]  3  
+[punct] 2026-09-26T10:15:03,510 
+[literal*] WARN
+[plain]   [http-7] slow request 
+[string] "/api/products?page=3"
+[plain]  took 2311 ms
+[punct] \n
+[dim]  4  
+[punct] 2026-09-26T10:15:04,771 
+[string*] ERROR
+[plain]  [http-9] request failed
+[punct] \n
+[dim]  5  
+[string] java.lang.IllegalStateException
+[plain] : order 42 has no lines
+[punct] \n
+[dim]  6  
+[punct] 	at com.example.order.OrderService.place(OrderService.java:88)\n
+[dim]  7  
+[punct] 	at com.example.web.OrderController.submit(OrderController.java:41)\n
+[dim]  8  
+[plain] Caused by: 
+[string] java.io.UncheckedIOException
+[plain] : connection reset
+[punct] \n
+[dim]  9  
+[punct] 	... 12 more\n
+[dim] 10  
+[punct] 2026-09-26T10:15:05,000 
+[key] INFO
+[plain]   [batch] import done, 0 ERRORS, 0 WARNINGS
+[punct] \n
+[dim] 11  
+[punct] Sep 26 10:15:06
+[plain]  host sshd[311]: Accepted publickey for deploy
+[punct] \n
+[dim] 12  
+[plain] 10.0.0.7 - - [26/Sep/2026:10:15:07 +0200] 
+[string] "GET /health HTTP/1.1"
+[plain]  200 2
+[punct] \n
+[dim] 13  
+[string*] SEVERE
+[plain] : Servlet.service() for servlet [jsp] threw exception
+[punct] \n
+[dim] 14  INFO   | jvm 1    | main    | 2026/09/26 10:15:08.318 | 
+[punct] 2026-09-26T10:15:08,301 
+[string*] ERROR
+[plain]  [hybrisHTTP5] wrapped by the service wrapper
+[punct] \n
+[dim] 15  INFO   | jvm 1    | main    | 2026/09/26 10:15:08.320 | 
+[punct] 	at de.hybris.platform.Foo.bar(Foo.java:1)\n

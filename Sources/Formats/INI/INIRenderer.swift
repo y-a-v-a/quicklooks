@@ -31,51 +31,27 @@ enum INIRenderer {
                        maxBytes: Int = 4 << 20, maxLines: Int = 5000) throws -> NSAttributedString {
         let dialect = dialect ?? Dialect.of(url)
 
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-
-        let totalBytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
-        let data = try handle.read(upToCount: maxBytes) ?? Data()
-        var truncated = (totalBytes ?? 0) > data.count
-
-        var text = String(decoding: data, as: UTF8.self)
-        if truncated, let cut = text.lastIndex(of: "\n") { text = String(text[..<cut]) }
-
-        var lines = text.components(separatedBy: "\n")
-        if lines.last == "" { lines.removeLast() }
-        if lines.count > maxLines {
-            lines = Array(lines.prefix(maxLines))
-            truncated = true
-        }
-
-        let body = NSMutableAttributedString()
-        let gutter = String(max(lines.count, 1)).count
+        let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
         var openMultiline: Character?
 
-        for (offset, line) in lines.enumerated() {
-            body.t(String(format: "%\(gutter)d  ", offset + 1), PreviewStyle.dim)
+        return source.document(url) { _, line, body in
             let c = Array(line)
 
             // Inside a TOML """ or ''' string nothing is markup.
             if let quote = openMultiline {
                 body.t(line, PreviewStyle.string)
-                body.t("\n", PreviewStyle.punct)
                 if line.contains(String(repeating: quote, count: 3)) { openMultiline = nil }
-                continue
+                return
             }
 
             let indent = c.prefix { $0 == " " || $0 == "\t" }.count
             body.t(String(c[0..<indent]), PreviewStyle.punct)
             let i = indent
 
-            if i == c.count {
-                body.t("\n", PreviewStyle.punct)
-                continue
-            }
+            if i == c.count { return }
             if c[i] == ";" || c[i] == "#" {
                 body.t(String(c[i...]), PreviewStyle.comment)
-                body.t("\n", PreviewStyle.punct)
-                continue
+                return
             }
 
             if c[i] == "[", let section = sectionEnd(c, from: i) {
@@ -93,23 +69,7 @@ enum INIRenderer {
             } else {
                 openMultiline = scanValue(c, from: i, into: body, dialect)
             }
-
-            body.t("\n", PreviewStyle.punct)
         }
-
-        let header = NSMutableAttributedString()
-        header.t(url.lastPathComponent, PreviewStyle.punct)
-        header.t("  \u{2022}  \(lines.count) line\(lines.count == 1 ? "" : "s")", PreviewStyle.dim)
-        if let totalBytes {
-            header.t("  \u{2022}  \(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file))", PreviewStyle.dim)
-        }
-        header.t(truncated ? "  \u{2022}  truncated\n\n" : "\n\n", PreviewStyle.dim)
-
-        header.append(body)
-        if truncated {
-            header.t("\n\u{2026} remainder not shown\n", PreviewStyle.dim)
-        }
-        return header
     }
 
     /// Spans of `[section]` and TOML's `[[array of tables]]`. Anchored on the

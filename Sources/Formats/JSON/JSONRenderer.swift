@@ -20,7 +20,7 @@ enum JSONRenderer {
         let totalBytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
         let data = try handle.read(upToCount: maxBytes) ?? Data()
         let clipped = (totalBytes ?? 0) > data.count
-        let text = String(decoding: data, as: UTF8.self)
+        let text = try TextSource.decode(data, truncated: false).text
 
         let body = NSMutableAttributedString()
         var summary = ""

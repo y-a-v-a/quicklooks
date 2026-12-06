@@ -1,0 +1,43 @@
+[punct] sample.drl
+[dim]   •  11 lines  •  200 bytes\n\n 1  
+[plain] package com.example.rules
+[punct] \n
+[dim]  2  
+[comment] // line comment
+[punct] \n
+[dim]  3  
+[comment] # old-style comment
+[punct] \n
+[dim]  4  
+[comment] /* block
+[punct] \n
+[dim]  5  
+[comment]    comment */
+[punct] \n
+[dim]  6  
+[plain] rule 
+[string] "Free shipping over 100"
+[punct] \n
+[dim]  7  
+[punct]     
+[plain] when
+[punct] \n
+[dim]  8  
+[punct]         
+[plain] $o : Order( total > 
+[number] 100
+[plain]  )
+[punct] \n
+[dim]  9  
+[punct]     
+[plain] then
+[punct] \n
+[dim] 10  
+[punct]         
+[plain] $o.setShipping( 
+[number] 0
+[plain]  );
+[punct] \n
+[dim] 11  
+[plain] end
+[punct] \n

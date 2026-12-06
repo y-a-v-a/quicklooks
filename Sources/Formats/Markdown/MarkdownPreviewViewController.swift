@@ -12,7 +12,7 @@ final class PreviewViewController: TextPreviewController {
     private var url: URL?
     private var rendered: [Mode: NSAttributedString] = [:]
 
-    override class func render(url: URL) throws -> NSAttributedString {
+    nonisolated override class func render(url: URL) throws -> NSAttributedString {
         try MarkdownRenderer.render(url: url)
     }
 
@@ -35,29 +35,34 @@ final class PreviewViewController: TextPreviewController {
 
     override func preparePreviewOfFile(at url: URL) async throws {
         self.url = url
-        display(try text(for: .preview))
+        display(try await text(for: .preview))
     }
 
     @objc private func switchMode() {
         guard let chosen = Mode(rawValue: toggle.selectedSegment) else { return }
-        do {
-            display(try text(for: chosen))
-        } catch {
-            // Never a blank pane: say what went wrong where the text would be.
-            let message = NSMutableAttributedString()
-            message.t("Could not show \(chosen == .source ? "the source" : "the preview"): "
-                      + error.localizedDescription + "\n", PreviewStyle.error)
-            display(message)
+        Task {
+            let shown: NSAttributedString
+            do {
+                shown = try await text(for: chosen)
+            } catch {
+                // Never a blank pane: say what went wrong where the text would be.
+                let message = NSMutableAttributedString()
+                message.t("Could not show \(chosen == .source ? "the source" : "the preview"): "
+                          + error.localizedDescription + "\n", PreviewStyle.error)
+                shown = message
+            }
+            // The switch may have moved on while this one was rendering.
+            if toggle.selectedSegment == chosen.rawValue { display(shown) }
         }
     }
 
-    /// Each view is made once per file, on first use.
-    private func text(for mode: Mode) throws -> NSAttributedString {
+    /// Each view is made once per file, on first use, off the main thread.
+    private func text(for mode: Mode) async throws -> NSAttributedString {
         if let cached = rendered[mode] { return cached }
         guard let url else { return NSAttributedString() }
-        let text = mode == .preview
-            ? try MarkdownRenderer.render(url: url)
-            : try MarkdownSourceRenderer.render(url: url)
+        let text = try await Self.rendering {
+            try mode == .preview ? MarkdownRenderer.render(url: url) : MarkdownSourceRenderer.render(url: url)
+        }
         rendered[mode] = text
         return text
     }

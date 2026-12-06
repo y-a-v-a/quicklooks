@@ -49,30 +49,31 @@ LEGACY="$HOME/Applications/JSONLPreview.app"   # pre-YAML layout
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 # name : bundle-id-suffix : comma-separated UTIs : sources, relative to Sources/
+# Every extension also gets the files in SHARED.
 EXTENSIONS=(
   "YAMLPreviewer:yaml:public.yaml:Formats/YAML/YAMLRenderer.swift Formats/YAML/YAMLPreviewViewController.swift"
   "INIPreviewer:ini:com.microsoft.ini,public.toml:Formats/INI/INIRenderer.swift Formats/INI/INIPreviewViewController.swift"
   "JSONPreviewer:json:public.json,nl.vincentbruijn.jsonc,nl.vincentbruijn.json5:Formats/JSON/JSONValue.swift Formats/JSON/JSONLRenderer.swift Formats/JSON/JSONCRenderer.swift Formats/JSON/JSONRenderer.swift Formats/JSON/JSONPreviewViewController.swift"
   "JSONLPreviewer:jsonl:nl.vincentbruijn.jsonl:Formats/JSON/JSONValue.swift Formats/JSON/JSONLRenderer.swift Formats/JSON/JSONLPreviewViewController.swift"
   "DockerfilePreviewer:dockerfile:nl.vincentbruijn.dockerfile:Formats/Dockerfile/DockerfileRenderer.swift Formats/Dockerfile/DockerfilePreviewViewController.swift"
-  "DotfilePreviewer:dotfile:public.data,nl.vincentbruijn.config-text,nl.vincentbruijn.source-text:Formats/Dockerfile/DockerfileRenderer.swift Formats/INI/INIRenderer.swift Formats/YAML/YAMLRenderer.swift Formats/JSON/JSONValue.swift Formats/JSON/JSONLRenderer.swift Formats/JSON/JSONCRenderer.swift Formats/JSON/JSONRenderer.swift Formats/Dotfile/PlainTextRenderer.swift Formats/SQLite/SQLiteRenderer.swift Core/ByteReader.swift Formats/ClassFile/ClassFileRenderer.swift Formats/Archive/ArchiveRenderer.swift Formats/Dotfile/DotfileRenderer.swift Formats/Dotfile/DotfilePreviewViewController.swift"
+  "DotfilePreviewer:dotfile:public.data,nl.vincentbruijn.config-text,nl.vincentbruijn.source-text:Formats/Dockerfile/DockerfileRenderer.swift Formats/INI/INIRenderer.swift Formats/YAML/YAMLRenderer.swift Formats/JSON/JSONValue.swift Formats/JSON/JSONLRenderer.swift Formats/JSON/JSONCRenderer.swift Formats/JSON/JSONRenderer.swift Formats/Dotfile/PlainTextRenderer.swift Formats/SQLite/SQLiteRenderer.swift Formats/ClassFile/ClassFileRenderer.swift Formats/Archive/ArchiveRenderer.swift Formats/Dotfile/DotfileRenderer.swift Formats/Dotfile/DotfilePreviewViewController.swift"
   "SQLitePreviewer:sqlite:nl.vincentbruijn.sqlite:Formats/SQLite/SQLiteRenderer.swift Formats/SQLite/SQLitePreviewViewController.swift"
-  "PlistPreviewer:plist:com.apple.property-list,com.apple.xcode.entitlements-property-list,com.apple.xcode.app-privacy-property-list,com.apple.xcode.strings-dictionary:Core/ByteReader.swift Formats/XML/XMLHighlighter.swift Formats/Plist/PlistRenderer.swift Formats/Plist/PlistPreviewViewController.swift"
-  "XMLPreviewer:xml:public.xml,nl.vincentbruijn.xml-text:Core/ByteReader.swift Formats/XML/XMLHighlighter.swift Formats/XML/XMLRenderer.swift Formats/XML/XMLPreviewViewController.swift"
-  "ArchivePreviewer:archive:public.zip-archive,com.sun.java-archive,com.sun.web-application-archive,nl.vincentbruijn.ear,public.tar-archive,org.gnu.gnu-zip-tar-archive,org.gnu.gnu-zip-archive:Core/ByteReader.swift Formats/ClassFile/ClassFileRenderer.swift Formats/Archive/ArchiveRenderer.swift Formats/Archive/ArchivePreviewViewController.swift"
-  "ImpexPreviewer:impex:nl.vincentbruijn.impex:Core/ByteReader.swift Formats/XML/XMLHighlighter.swift Formats/XML/XMLRenderer.swift Formats/Impex/ImpexRenderer.swift Formats/Impex/ImpexPreviewViewController.swift"
-  "ClassFilePreviewer:classfile:com.sun.java-class:Core/ByteReader.swift Formats/ClassFile/ClassFileRenderer.swift Formats/ClassFile/ClassFilePreviewViewController.swift"
-  "LogPreviewer:log:com.apple.log:Core/ByteReader.swift Formats/Log/LogRenderer.swift Formats/Log/LogPreviewViewController.swift"
-  "FontPreviewer:font:nl.vincentbruijn.woff2,nl.vincentbruijn.woff:Core/ByteReader.swift Formats/Font/FontRenderer.swift Formats/Font/FontPreviewViewController.swift"
-  "MarkdownPreviewer:markdown:net.daringfireball.markdown:Core/ByteReader.swift Formats/Dotfile/PlainTextRenderer.swift Formats/Markdown/MarkdownStyle.swift Formats/Markdown/MarkdownCode.swift Formats/Markdown/MarkdownRenderer.swift Formats/Markdown/MarkdownSourceRenderer.swift Formats/Markdown/MarkdownPreviewViewController.swift"
+  "PlistPreviewer:plist:com.apple.property-list,com.apple.xcode.entitlements-property-list,com.apple.xcode.app-privacy-property-list,com.apple.xcode.strings-dictionary:Formats/XML/XMLHighlighter.swift Formats/Plist/PlistRenderer.swift Formats/Plist/PlistPreviewViewController.swift"
+  "XMLPreviewer:xml:public.xml,nl.vincentbruijn.xml-text:Formats/XML/XMLHighlighter.swift Formats/XML/XMLRenderer.swift Formats/XML/XMLPreviewViewController.swift"
+  "ArchivePreviewer:archive:public.zip-archive,com.sun.java-archive,com.sun.web-application-archive,nl.vincentbruijn.ear,public.tar-archive,org.gnu.gnu-zip-tar-archive,org.gnu.gnu-zip-archive:Formats/ClassFile/ClassFileRenderer.swift Formats/Archive/ArchiveRenderer.swift Formats/Archive/ArchivePreviewViewController.swift"
+  "ImpexPreviewer:impex:nl.vincentbruijn.impex:Formats/Impex/ImpexRenderer.swift Formats/Impex/ImpexPreviewViewController.swift"
+  "ClassFilePreviewer:classfile:com.sun.java-class:Formats/ClassFile/ClassFileRenderer.swift Formats/ClassFile/ClassFilePreviewViewController.swift"
+  "LogPreviewer:log:com.apple.log:Formats/Log/LogRenderer.swift Formats/Log/LogPreviewViewController.swift"
+  "FontPreviewer:font:nl.vincentbruijn.woff2,nl.vincentbruijn.woff:Formats/Font/FontRenderer.swift Formats/Font/FontPreviewViewController.swift"
+  "MarkdownPreviewer:markdown:net.daringfireball.markdown:Formats/Dotfile/PlainTextRenderer.swift Formats/Markdown/MarkdownStyle.swift Formats/Markdown/MarkdownCode.swift Formats/Markdown/MarkdownRenderer.swift Formats/Markdown/MarkdownSourceRenderer.swift Formats/Markdown/MarkdownPreviewViewController.swift"
 )
-SHARED="Core/PreviewStyle.swift Core/TextPreviewController.swift"
+SHARED="Core/PreviewConfig.swift Core/PreviewStyle.swift Core/TextPreviewController.swift Core/TextSource.swift Core/ByteReader.swift"
 
 # Extensions nothing on macOS declares, so they resolve to dyn.* and reach no
 # previewer at all — not even a public.data claim. Declared below as two types
-# for DotfilePreviewer. Keep in sync with byExtension in
-# Sources/Formats/Dotfile/DotfileRenderer.swift, and check a new one resolves
-# to dyn.* first: declaring an extension the system already owns does nothing.
+# for DotfilePreviewer. Tests/run.sh fails when an extension highlighted in
+# Sources/Formats/Dotfile/DotfileRenderer.swift is missing here. Check a new
+# one resolves to dyn.* first: declaring an extension the system already owns does nothing.
 CONFIG_EXTS="env envrc conf properties lock service socket timer mount target desktop
   gitconfig editorconfig npmrc gitignore gitattributes dockerignore tf tfvars hcl nomad"
 SOURCE_EXTS="go rs kt kts dart zig gradle groovy scala sc cs fsx jsx cjs v sv svh sol
@@ -128,15 +129,19 @@ for spec in "${EXTENSIONS[@]}"; do
     UTI_XML="${UTI_XML}                <string>${uti}</string>"$'\n'
   done < <(tr ',' '\n' <<< "$UTIS")
 
+  # An array, so a checkout path with spaces stays one argument per file.
+  FILES=()
   # shellcheck disable=SC2086
+  for f in $SHARED $SOURCES; do FILES+=("$SRC/$f"); done
+
   swiftc \
     -target "$TARGET" \
     -module-name "$EXT_NAME" \
     -O \
-    -framework Cocoa -framework Quartz -lsqlite3 \
+    -framework Cocoa -framework Quartz -lsqlite3 -lz \
     -Xlinker -e -Xlinker _NSExtensionMain \
     -o "$APPEX/Contents/MacOS/$EXT_NAME" \
-    $(for f in $SHARED $SOURCES; do echo "$SRC/$f"; done)
+    "${FILES[@]}"
 
   cat > "$APPEX/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -194,11 +199,9 @@ swiftc \
 # WOFF2, and the dyn.* extensions need a
 # declaration here. The web fonts conform to public.data, not public.font:
 # Font Book opens public.font, so declaring that would make it the default
-# app for .woff2 files, and the system font previewer would compete for them. Keep JSONL in sync
-# with install-dev-utis.sh, and run that one with --no-jsonl so exactly one
-# bundle owns the type. Dotfiles and a bare Dockerfile have no extension to
-# declare; they resolve to public.data, which DotfilePreviewer claims and
-# filters by content.
+# app for .woff2 files, and the system font previewer would compete for them.
+# Dotfiles and a bare Dockerfile have no extension to declare; they resolve to
+# public.data, which DotfilePreviewer claims and filters by content.
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -490,6 +493,10 @@ cat > "$ENTS" <<'PLIST'
     <true/>
     <key>com.apple.security.files.user-selected.read-only</key>
     <true/>
+    <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+    <array>
+        <string>/.config/quicklooks/</string>
+    </array>
 </dict>
 </plist>
 PLIST
