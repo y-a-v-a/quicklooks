@@ -819,7 +819,23 @@ for (name, opener) in [("brackets", "[ "), ("link starts without an end", "[a]( 
                    render(.markdownSource, fixture("unmatched.md", line + "\n")),
                    contains: ["more characters"], within: 2)
 }
-let fences = render(.markdownSource, fixture("fences.md", "```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
+let ticks = String(repeating: "`", count: 150_000)
+let shorterTicks = "x" + ticks + "a" + String(ticks.dropLast()) + "a" + String(repeating: "b", count: 60_000)
+let runLines: [(String, String)] = [
+    ("one run of asterisks", "x" + String(repeating: "*", count: 300_000)),
+    ("one run of underscores", " " + String(repeating: "_", count: 300_000)),
+    ("one run of tildes", "x" + String(repeating: "~", count: 300_000)),
+    ("a backtick run and one a backtick shorter", shorterTicks)
+]
+for (name, line) in runLines {
+    expectRendered("Markdown source with \(name)", render(.markdownSource, fixture("runs.md", line + "\n")),
+                   contains: ["more characters"], within: 2)
+}
+let codeSpans = render(.markdownSource, fixture("spans.md", "a ``b ` c`` d ```e`` f\n"))
+expectRun("Markdown source, code span closed by a run of the same length", codeSpans, "[string] ``b ` c``")
+expectRendered("Markdown source, backticks without a run of the same length stay plain", codeSpans,
+               contains: [" d ```e`` f"])
+let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
 expectRendered("Markdown source keeps a fence header as written", fences,
                contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
 expectRun("Markdown source, language of a fence with trailing blanks", fences, "[tag] swift")

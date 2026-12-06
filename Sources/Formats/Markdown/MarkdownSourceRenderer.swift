@@ -134,7 +134,7 @@ private struct LineWriter {
             if Self.matches("<!--", c, at: i) { flush(); inHTMLComment = true; continue }
             if ch == "`" {                                          // `code`, ``co`de``
                 let run = c[i...].prefix { $0 == "`" }.count
-                if let close = Self.find(String(repeating: "`", count: run), in: c, from: i + run, &missing) {
+                if let close = Self.closingBackticks(run, in: c, from: i + run, &missing) {
                     flush()
                     out.t(String(c[i..<close + run]), PreviewStyle.string)
                     i = close + run
@@ -229,7 +229,7 @@ private struct LineWriter {
         let ch = c[i]
         guard "*_~".contains(ch) else { return nil }
         if ch == "_", i > 0, c[i - 1].isLetter || c[i - 1].isNumber { return nil }
-        let run = min(c[i...].prefix { $0 == ch }.count, ch == "~" ? 2 : 3)
+        let run = c[i...].prefix(ch == "~" ? 2 : 3).prefix { $0 == ch }.count
         if ch == "~", run < 2 { return nil }
         let open = i + run
         guard open < c.count, c[open] != " ",
@@ -266,6 +266,24 @@ private struct LineWriter {
             if c[i] == first, t.indices.allSatisfy({ c[i + $0] == t[$0] }) { return i }
             i += 1
         }
+        return nil
+    }
+
+    /// Start of the next run of exactly `run` backticks, which is what closes
+    /// a code span. Walks run by run, so a long run is counted once.
+    private static func closingBackticks(_ run: Int, in c: [Character], from start: Int,
+                                         _ missing: inout Set<String>) -> Int? {
+        let key = "`\(run)"
+        if missing.contains(key) { return nil }
+        var i = start
+        while i < c.count {
+            guard c[i] == "`" else { i += 1; continue }
+            var end = i
+            while end < c.count, c[end] == "`" { end += 1 }
+            if end - i == run { return i }
+            i = end
+        }
+        missing.insert(key)
         return nil
     }
 
