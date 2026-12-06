@@ -20,11 +20,13 @@ import AppKit
 import Compression
 import SQLite3
 import zlib
+import UniformTypeIdentifiers
 
 // MARK: - what each previewer does with a file
 
 enum Kind: String {
     case yaml, ini, json, jsonl, dockerfile, dotfile, sqlite, plist, xml, archive, classfile, impex, log, font
+    case markdown, markdownSource
     case archiveQuick
 
     /// The previewer macOS routes a file to, by the types build-quicklooks.sh claims.
@@ -43,6 +45,7 @@ enum Kind: String {
         case "impex": return .impex
         case "log": return .log
         case "woff", "woff2": return .font
+        case "md", "markdown": return .markdown
         default: return .dotfile
         }
     }
@@ -64,6 +67,8 @@ enum Kind: String {
         case .impex: return try ImpexRenderer.render(url: url)
         case .log: return try LogRenderer.render(url: url)
         case .font: return try FontRenderer.render(url: url)
+        case .markdown: return try MarkdownRenderer.render(url: url)
+        case .markdownSource: return try MarkdownSourceRenderer.render(url: url)
         }
     }
 }
@@ -505,7 +510,7 @@ let seed = options.seed
 let iterations = options.iterations
 
 print("Samples against Tests/golden")
-let skipped: Set<String> = ["README.md", "sample.sql", ".DS_Store"]
+let skipped: Set<String> = ["README.md", ".DS_Store"]
 let sampleFiles = try FileManager.default.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)
     .filter { !skipped.contains($0.lastPathComponent) && Kind.of($0) != .font }
     .sorted { $0.lastPathComponent < $1.lastPathComponent }
@@ -593,9 +598,18 @@ func declared(_ variable: String) -> [String] {
 }
 let declaredExtensions = declared("CONFIG_EXTS") + declared("SOURCE_EXTS")
 expect("build-quicklooks.sh lists extensions", declaredExtensions.count > 50, "found \(declaredExtensions.count)")
-let undeclared = DotfileRenderer.mappedExtensions.subtracting(declaredExtensions).sorted()
-expect("every highlighted extension is declared by the host app", undeclared.isEmpty,
-       "in DotfileRenderer but not in CONFIG_EXTS or SOURCE_EXTS: \(undeclared.joined(separator: " "))")
+let claimedTypes: Set<String> = {
+    guard let line = buildScript.split(separator: "\n").first(where: { $0.contains("\"DotfilePreviewer:") }) else { return [] }
+    return Set(line.split(separator: ":")[2].split(separator: ",").map(String.init))
+}()
+expect("build-quicklooks.sh lists the types of DotfilePreviewer", claimedTypes.contains("public.data"))
+let undeclared = DotfileRenderer.mappedExtensions.subtracting(declaredExtensions).sorted().filter { ext in
+    guard let type = UTType(filenameExtension: ext), type.isDeclared else { return true }
+    return !claimedTypes.contains(type.identifier)
+}
+expect("every highlighted extension reaches DotfilePreviewer", undeclared.isEmpty,
+       "in DotfileRenderer, but not in CONFIG_EXTS or SOURCE_EXTS and not of a type DotfilePreviewer claims: "
+       + undeclared.joined(separator: " "))
 let repeated = Dictionary(grouping: declaredExtensions, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted()
 expect("no extension is declared twice", repeated.isEmpty, repeated.joined(separator: " "))
 
@@ -755,7 +769,10 @@ expect("binary behind a .yaml name is thrown back",
 let statement = "function a(b,c){return b+c*2;}var x=\"str\";"
 let bundle = String(repeating: statement, count: 5_000_000 / statement.count)
 expectRendered("5 MB of JavaScript on one line", render(.dotfile, fixture("bundle.cjs", bundle)),
-               contains: ["function a", "more characters"], within: 1.5)
+               contains: ["function a", "minified, line breaks added", "truncated", "return b+c*2;\n"],
+               lacks: ["more characters"], within: 1.5)
+expectRendered("5 MB of Go on one line", render(.dotfile, fixture("bundle.go", bundle)),
+               contains: ["function a", "more characters"], lacks: ["line breaks added"], within: 1.5)
 let manyLines = String(repeating: String(repeating: statement, count: 20) + "\n", count: 4000)
 expectRendered("3 MB of JavaScript in 4,000 lines", render(.dotfile, fixture("wide.cjs", manyLines)),
                contains: ["4000 lines"], within: 2.5)
@@ -792,6 +809,59 @@ expectRendered("XML with a text node of 100,000 characters",
                render(.xml, fixture("longtext.xml", "<a>\n<b>" + String(repeating: "t", count: 100_000) + "</b>\n</a>\n")),
                contains: ["more characters", "</a>"], within: 1.5)
 
+let markdown = "---\ntitle: T\n---\n# Head\n\nSome **bold** text.\n\n```swift\nlet n = 42 // note\n```\n"
+let markdownFile = fixture("doc.md", markdown)
+expectRendered("Markdown preview", render(.markdown, markdownFile),
+               contains: ["title: T", "Head", "Some bold text.", "let n = 42 // note"], lacks: ["**", "```"])
+let markdownSource = render(.markdownSource, markdownFile)
+expectRendered("Markdown source", markdownSource, contains: ["# Head", "**bold**", "```swift"])
+expectRun("Markdown source, heading", markdownSource, "[key*]  Head")
+expectRun("Markdown source, comment in a fence", markdownSource, "[comment] // note")
+expectRendered("Markdown with a byte order mark and CRLF line ends",
+               render(.markdown, fixture("bom.md", bom + Array("# Head\r\n\r\ntext\r\n".utf8))),
+               contains: ["Head", "text"], lacks: ["\r", "\u{FEFF}", "#"])
+expectRendered("Markdown source with one long line",
+               render(.markdownSource, fixture("long.md", String(repeating: "word ", count: 40_000) + "\n")),
+               contains: ["more characters"], within: 2)
+for (name, opener) in [("brackets", "[ "), ("link starts without an end", "[a]( "), ("tags", "<a "),
+                       ("backticks of growing length", "x"), ("emphasis", "**a b"), ("images", "![")] {
+    let line = opener == "x"
+        ? (1...250).map { String(repeating: "`", count: $0) + "a " }.joined()
+        : String(repeating: opener, count: 30_000)
+    expectRendered("Markdown source with a line of unmatched \(name)",
+                   render(.markdownSource, fixture("unmatched.md", line + "\n")),
+                   contains: ["more characters"], within: 2)
+}
+let ticks = String(repeating: "`", count: 150_000)
+let shorterTicks = "x" + ticks + "a" + String(ticks.dropLast()) + "a" + String(repeating: "b", count: 60_000)
+let manyTicks = "x" + (1...1_000).map { String(repeating: "`", count: $0) + "a" }.joined()
+    + String(repeating: "b", count: 1_500_000)
+let runLines: [(String, String)] = [
+    ("one run of asterisks", "x" + String(repeating: "*", count: 300_000)),
+    ("one run of underscores", " " + String(repeating: "_", count: 300_000)),
+    ("one run of tildes", "x" + String(repeating: "~", count: 300_000)),
+    ("a backtick run and one a backtick shorter", shorterTicks),
+    ("backtick runs of 1,000 lengths before a long tail", manyTicks)
+]
+for (name, line) in runLines {
+    expectRendered("Markdown source with \(name)", render(.markdownSource, fixture("runs.md", line + "\n")),
+                   contains: ["more characters"], within: 2)
+}
+let codeSpans = render(.markdownSource, fixture("spans.md", "a ``b ` c`` d ```e`` f\n"))
+expectRun("Markdown source, code span closed by a run of the same length", codeSpans, "[string] ``b ` c``")
+expectRendered("Markdown source, backticks without a run of the same length stay plain", codeSpans,
+               contains: [" d ```e`` f"])
+let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
+expectRendered("Markdown source keeps a fence header as written", fences,
+               contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
+expectRun("Markdown source, language of a fence with trailing blanks", fences, "[tag] swift")
+let listBlocks = render(.markdown, fixture("listblocks.md",
+    "1. # First\n\n   more\n2. # Second\n3. ```\n   code\n   ```\n\n   after\n4. plain\n"))
+expectRendered("Markdown list items that start with a heading or a code block keep their marker", listBlocks,
+               contains: ["1.\tFirst\n", "\tmore\n", "2.\tSecond\n", "3.\t\ncode\n", "\tafter\n", "4.\tplain\n"],
+               lacks: ["1.\tmore", "3.\tafter"])
+expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
+
 let htmlCell = String(repeating: "<p>text</p>", count: 600)
 expectRendered("ImpEx with HTML in a long cell",
                render(.impex, fixture("html.impex", "INSERT_UPDATE Product;code[unique=true];description\n;p1;\(htmlCell)\n")),
@@ -806,16 +876,21 @@ let damagedFiles = onlyDamaged
     ? try FileManager.default.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)
         .filter { !skipped.contains($0.lastPathComponent) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     : sampleFiles
-for sample in damagedFiles {
-    let name = sample.lastPathComponent
-    let outcome = child(["fuzz", Kind.of(sample).rawValue, sample.path, String(seed), String(iterations), scratch.path],
+let damagedKinds = damagedFiles.flatMap { sample -> [(URL, Kind)] in
+    let kind = Kind.of(sample)
+    return kind == .markdown ? [(sample, .markdown), (sample, .markdownSource)] : [(sample, kind)]
+}
+for (sample, kind) in damagedKinds {
+    let name = sample.lastPathComponent + (kind == .markdownSource ? ", source" : "")
+    let outcome = child(["fuzz", kind.rawValue, sample.path, String(seed), String(iterations), scratch.path],
                         timeout: max(120, Double(iterations)))
     let last = outcome.output.split(separator: "\n").last.map(String.init) ?? "?"
     if outcome.crashed || outcome.timedOut || outcome.status != 0 {
         let iteration = last == "SLOW" ? outcome.output.split(separator: "\n").dropLast().last.map(String.init) ?? "?" : last
         expect("damaged \(name)", false,
                "\(last == "SLOW" ? "took over 4 s" : outcome.summary) at iteration \(iteration); rebuild it with: "
-               + "build/qltest mutate samples/\(name) \(seed) \(iteration) /tmp/\(name)")
+               + "build/qltest mutate samples/\(sample.lastPathComponent) \(seed) \(iteration) "
+               + "/tmp/\(sample.lastPathComponent)")
     } else {
         expect("damaged \(name)", true)
     }

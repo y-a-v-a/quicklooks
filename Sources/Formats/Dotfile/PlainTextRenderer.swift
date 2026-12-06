@@ -20,6 +20,12 @@ enum PlainTextRenderer {
         var variables = false
         var assignments = false
         var keywords: Set<String> = []
+        /// Letters that may sit right before a quote and still open a string:
+        /// Python's `f"…"`, `r'…'`, `rb"…"`.
+        var stringPrefixes: Set<Character> = []
+        /// Minified code (a line over 5,000 characters) gets line breaks
+        /// first, like the XML previewer does: see CodeReflow.
+        var reflowsMinified = false
 
         /// No colour at all, just the gutter. For text we know nothing about.
         static let plain = Syntax()
@@ -51,7 +57,7 @@ enum PlainTextRenderer {
     /// Reads at most `maxBytes` and renders at most `maxLines` lines.
     static func render(url: URL, syntax: Syntax, maxBytes: Int = 4 << 20,
                        maxLines: Int = 5000) throws -> NSAttributedString {
-        let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
+        let source = try read(url, syntax, maxBytes: maxBytes, maxLines: maxLines)
         let tokens = Tokens(syntax)
         var inBlock = false
 
@@ -101,13 +107,43 @@ enum PlainTextRenderer {
         let blockOpen: [Unit]
         let blockClose: [Unit]
         let quotes: [Unit]
+        let stringPrefixes: Set<Unit>
 
         init(_ syntax: Syntax) {
             lineComments = syntax.lineComments.map { Array($0.utf16) }
             blockOpen = Array((syntax.blockComment?.open ?? "").utf16)
             blockClose = Array((syntax.blockComment?.close ?? "").utf16)
             quotes = syntax.quotes.flatMap { Array(String($0).utf16) }
+            stringPrefixes = Set(syntax.stringPrefixes.flatMap { Array(String($0).utf16) })
         }
+    }
+
+    /// Minified code, with a line over `TextSource.maxLineLength`, gets line
+    /// breaks first when the syntax asks for it, as XMLHighlighter does for XML.
+    private static func read(_ url: URL, _ syntax: Syntax, maxBytes: Int, maxLines: Int) throws -> TextSource {
+        guard syntax.reflowsMinified else {
+            return try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
+        }
+        let totalBytes = fileSize(url)
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: maxBytes) ?? Data()
+        let truncated = (totalBytes ?? 0) > data.count
+        let decoded = try TextSource.decode(data, truncated: truncated)
+        var text = decoded.text
+        var notes = decoded.note.map { [$0] } ?? []
+        if CodeReflow.isMinified(text, limit: TextSource.maxLineLength) {
+            text = CodeReflow.reflow(text, maxLines: maxLines)
+            notes.append("minified, line breaks added")
+        }
+        return TextSource(text: text, totalBytes: totalBytes, truncated: truncated, notes: notes, maxLines: maxLines)
+    }
+
+    /// Colors one line and returns whether a block comment is still open.
+    /// For the Markdown previewer's fenced code blocks.
+    static func scanLine(_ line: String, _ syntax: Syntax, inBlock: Bool,
+                         into out: NSMutableAttributedString) -> Bool {
+        scanLine(line, syntax, Tokens(syntax), inBlock: inBlock, into: out)
     }
 
     /// Colors one line and returns whether a block comment is still open.
@@ -187,7 +223,7 @@ enum PlainTextRenderer {
                 plainStart = i
                 continue
             }
-            if misses < maxMisses, tokens.quotes.contains(u), opensString(c, at: i) {
+            if misses < maxMisses, tokens.quotes.contains(u), opensString(c, at: i, tokens) {
                 if let end = endOfQuoted(c, from: i) {
                     emit(plainStart..<i, PreviewStyle.plain)
                     emit(i..<end, PreviewStyle.string)
@@ -244,9 +280,12 @@ enum PlainTextRenderer {
     }
 
     /// A quote opens a string only where a word could start, so the
-    /// apostrophe in `don't` in a comment-less `.gitignore` stays plain.
-    private static func opensString(_ c: [Unit], at i: Int) -> Bool {
-        i == 0 || !isAlphanumeric(c[i - 1])
+    /// apostrophe in `don't` in a comment-less `.gitignore` stays plain. Up to
+    /// two of the syntax's string prefixes may come first, as in `rb"…"`.
+    private static func opensString(_ c: [Unit], at i: Int, _ tokens: Tokens) -> Bool {
+        var start = i
+        while start > 0, i - start < 2, tokens.stringPrefixes.contains(c[start - 1]) { start -= 1 }
+        return start == 0 || !isAlphanumeric(c[start - 1])
     }
 
     /// Index just past the closing quote, or nil if the line never closes it —

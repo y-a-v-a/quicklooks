@@ -12,6 +12,10 @@ literal, and a comment inside a `RUN` continuation.
 `sample.json5` is highlighted unvalidated. The dotfiles check routing by name:
 `.gitconfig` renders as INI, `.prettierrc` as JSONC, `.zshrc` and `.vimrc` with
 their own comment styles. `.binaryrc` is binary and should get the icon view.
+`sample.py` has a docstring spanning lines that mentions keywords, and `#`
+inside a string; `sample.sql` doubles as the SQL sample. `sample.php` and
+`sample.js` have `//` and `#` inside strings, block comments that mention
+keywords, and PHP `$variables` and JS template literals.
 `sample.cfg` is a configparser `setup.cfg`: macOS types `.cfg` as TOML, but it
 must keep INI rules, so `;` and `#` inside a value are not comments, `version:`
 splits on its colon and `C:\tmp` does not.
@@ -37,3 +41,4 @@ mentions `ERRORS` after `INFO` (it counts as info), and a service-wrapper line.
 URL is not a comment, and that each language's own comment syntax is.
 `sample.config` is a .NET `web.config`: XML under an extension typed as TOML,
 so it must get the XML preview, not INI colours.
+Space-bar the `samples` folder itself for the folder previewer.
