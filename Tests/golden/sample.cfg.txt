@@ -1,0 +1,119 @@
+[punct] sample.cfg
+[dim]   •  22 lines  •  529 bytes\n\n 1  
+[comment] # A Python setup.cfg: configparser INI under a .cfg name, which macOS types as
+[punct] \n
+[dim]  2  
+[comment] # public.toml. It must get INI rules, not TOML's.
+[punct] \n
+[dim]  3  
+[comment] ; Both comment styles start a line.
+[punct] \n
+[dim]  4  
+[punct] \n
+[dim]  5  
+[punct*] [
+[tag*] metadata
+[punct*] ]
+[punct] \n
+[dim]  6  
+[key] name 
+[punct] = 
+[string] quicklooks-sample
+[punct] \n
+[dim]  7  
+[key] version
+[punct] : 
+[string] 1.2.0
+[punct] \n
+[dim]  8  
+[key] url 
+[punct] = 
+[string] https://example.com/docs#install
+[punct] \n
+[dim]  9  
+[key] description 
+[punct] = 
+[string] Semicolons
+[punct]  
+[string] ;
+[punct]  
+[string] and
+[punct]  
+[string] hashes
+[punct]  
+[string] #
+[punct]  
+[string] stay
+[punct]  
+[string] part
+[punct]  
+[string] of
+[punct]  
+[string] an
+[punct]  
+[string] INI
+[punct]  
+[string] value
+[punct] \n
+[dim] 10  
+[punct] \n
+[dim] 11  
+[punct*] [
+[tag*] options
+[punct*] ]
+[punct] \n
+[dim] 12  
+[key] python_requires 
+[punct] = 
+[key] >
+[punct] =
+[number] 3.9
+[punct] \n
+[dim] 13  
+[key] install_requires 
+[punct] =\n
+[dim] 14  
+[punct]     
+[string] requests
+[punct] \n
+[dim] 15  
+[punct]     
+[string] tomli;
+[punct]  
+[string] python_version
+[punct]  
+[string] <
+[punct]  
+[string] "3.11"
+[punct] \n
+[dim] 16  
+[punct] \n
+[dim] 17  
+[punct*] [
+[tag*] paths
+[punct*] ]
+[punct] \n
+[dim] 18  
+[key] cache 
+[punct] = 
+[string] C:\\tmp\\cache
+[punct] \n
+[dim] 19  
+[key] log_file 
+[punct] = 
+[string] %(cache)s/app.log
+[punct] \n
+[dim] 20  
+[punct] \n
+[dim] 21  
+[punct*] [
+[tag*] tool:pytest
+[punct*] ]
+[punct] \n
+[dim] 22  
+[key] addopts 
+[punct] = 
+[string] -ra
+[punct]  
+[string] --strict-markers
+[punct] \n
