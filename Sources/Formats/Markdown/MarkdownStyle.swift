@@ -5,7 +5,7 @@ import AppKit
 /// as code at a glance.
 enum MarkdownStyle {
 
-    static let bodySize: CGFloat = 16
+    static let bodySize = PreviewStyle.fontSize + 2
     static let body = NSFont.systemFont(ofSize: bodySize)
     static let code = NSFont.monospacedSystemFont(ofSize: bodySize - 1, weight: .regular)
     static let codeBold = NSFont.monospacedSystemFont(ofSize: bodySize - 1, weight: .semibold)
@@ -13,7 +13,8 @@ enum MarkdownStyle {
     /// H1 to H6.
     static func heading(_ level: Int) -> NSFont {
         let sizes: [CGFloat] = [32, 26, 21, 18, 16, 15]
-        return NSFont.systemFont(ofSize: sizes[min(max(level, 1), 6) - 1], weight: .bold)
+        let size = (sizes[min(max(level, 1), 6) - 1] * bodySize / 16).rounded()
+        return NSFont.systemFont(ofSize: size, weight: .bold)
     }
 
     static let text = NSColor.labelColor

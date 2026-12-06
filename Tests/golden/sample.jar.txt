@@ -1,0 +1,48 @@
+[punct] sample.jar
+[dim]   •  3 KB  •  zip archive  •  4 files  •  3 folders  •  4 KB unpacked\n\n
+[punct*] BYTECODE\n
+[key]   Java 17 (major 61)
+[dim]   newest of 3 sampled classes\n\n
+[punct*] MANIFEST\n
+[key]   Manifest-Version
+[punct]       
+[plain] 1.0\n
+[key]   Main-Class
+[punct]             
+[plain] com.example.Sample\n
+[key]   Implementation-Title
+[punct]   
+[plain] Quick Look sample\n
+[key]   Created-By
+[punct]             
+[plain] 21.0.8 (SAP SE)\n
+[punct] \n
+[punct*] ENTRIES\n
+[number]             
+[punct]   2026-09-26 11:02  
+[tag] META-INF/
+[punct] \n
+[number]    127 bytes
+[punct]   2026-09-26 11:02  
+[plain] META-INF/MANIFEST.MF
+[punct] \n
+[number]             
+[punct]   2026-09-26 11:02  
+[tag] com/
+[punct] \n
+[number]             
+[punct]   2026-09-26 11:02  
+[tag] com/example/
+[punct] \n
+[number]         1 KB
+[punct]   2026-09-26 11:02  
+[plain] com/example/Sample$Mode.class
+[punct] \n
+[number]         1 KB
+[punct]   2026-09-26 11:02  
+[plain] com/example/Sample$Point.class
+[punct] \n
+[number]         2 KB
+[punct]   2026-09-26 11:02  
+[plain] com/example/Sample.class
+[punct] \n

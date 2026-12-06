@@ -1,0 +1,22 @@
+[punct] sample.jsp
+[dim]   •  5 lines  •  216 bytes\n\n1  
+[plain] <%@ page contentType=
+[string] "text/html;charset=UTF-8"
+[plain]  %>
+[punct] \n
+[dim] 2  
+[comment] <%-- JSP comment with <b>markup</b>
+[punct] \n
+[dim] 3  
+[comment]      across lines --%>
+[punct] \n
+[dim] 4  
+[plain] <a href=
+[string] "https://example.com/path"
+[plain] >Don't treat // in URLs as comments</a>
+[punct] \n
+[dim] 5  
+[plain] <c:out value=
+[string] "${product.name}"
+[plain] />
+[punct] \n

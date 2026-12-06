@@ -131,7 +131,7 @@ enum FontRenderer {
                 out.t("\(Int(points))\t", PreviewStyle.dim)
                 out.t(sample + "\n", PreviewStyle.plain, sized(points))
             }
-            out.addAttribute(.paragraphStyle, value: hanging(at: 36), range: NSRange(location: start, length: out.length - start))
+            out.addAttribute(.paragraphStyle, value: hanging(at: PreviewStyle.scaled(36)), range: NSRange(location: start, length: out.length - start))
             out.t("\n", PreviewStyle.dim)
         }
 
@@ -176,7 +176,7 @@ enum FontRenderer {
         }
         let cells = NSMutableParagraphStyle()
         cells.tabStops = []
-        cells.defaultTabInterval = 104
+        cells.defaultTabInterval = PreviewStyle.scaled(104)
         cells.lineSpacing = 6
         cells.baseWritingDirection = .leftToRight
         grid.addAttribute(.paragraphStyle, value: cells, range: NSRange(location: 0, length: grid.length))
@@ -191,7 +191,7 @@ enum FontRenderer {
                 out.t(label + "\t", PreviewStyle.punct)
                 out.t(value + "\n", PreviewStyle.plain)
             }
-            out.addAttribute(.paragraphStyle, value: hanging(at: 110), range: NSRange(location: start, length: out.length - start))
+            out.addAttribute(.paragraphStyle, value: hanging(at: PreviewStyle.scaled(110)), range: NSRange(location: start, length: out.length - start))
         }
         return out
     }

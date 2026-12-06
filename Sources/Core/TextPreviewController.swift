@@ -30,14 +30,16 @@ class TextPreviewController: NSViewController, QLPreviewingController {
     /// previewer's rounded code backgrounds. Nil keeps the default view.
     class func makeLayoutManager() -> NSLayoutManager? { nil }
 
-    /// Override. Runs off whatever thread Quick Look calls us on.
-    class func render(url: URL) throws -> NSAttributedString {
+    /// Override. Called on a background thread: rendering a large file takes
+    /// a moment, and the main thread has a view to keep alive meanwhile.
+    nonisolated class func render(url: URL) throws -> NSAttributedString {
         fatalError("subclass must override render(url:)")
     }
 
     /// Override to return false for output laid out in columns, like the
-    /// SQLite row grids, which scroll sideways instead of wrapping.
-    class func wrapsLines(for url: URL) -> Bool { true }
+    /// SQLite row grids, which scroll sideways instead of wrapping. Called on
+    /// the same background thread as `render`.
+    nonisolated class func wrapsLines(for url: URL) -> Bool { true }
 
     override func loadView() {
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 820, height: 620))
@@ -68,7 +70,19 @@ class TextPreviewController: NSViewController, QLPreviewingController {
     }
 
     func preparePreviewOfFile(at url: URL) async throws {
-        display(try Self.render(url: url), wraps: Self.wrapsLines(for: url))
+        let previewer = Self.self
+        let rendered = try await Task.detached(priority: .userInitiated) {
+            Rendered(text: try previewer.render(url: url), wraps: previewer.wrapsLines(for: url))
+        }.value
+        display(rendered.text, wraps: rendered.wraps)
+    }
+
+    /// Runs `work` on a background thread and hands its text back, for a
+    /// subclass that renders more than the one text of `render(url:)`.
+    nonisolated static func rendering(
+        _ work: @escaping @Sendable () throws -> NSAttributedString
+    ) async throws -> NSAttributedString {
+        try await Task.detached(priority: .userInitiated) { Rendered(text: try work(), wraps: true) }.value.text
     }
 
     /// Shows `rendered` from the top. Subclasses can call it again to swap
@@ -85,4 +99,11 @@ class TextPreviewController: NSViewController, QLPreviewingController {
         textView.textStorage?.setAttributedString(rendered)
         textView.scroll(.zero)
     }
+}
+
+/// A finished preview on its way from the rendering thread to the main one.
+/// The rendering thread builds it and lets go, so it is never shared.
+private struct Rendered: @unchecked Sendable {
+    let text: NSAttributedString
+    let wraps: Bool
 }

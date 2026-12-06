@@ -14,8 +14,6 @@ import AppKit
 /// icon view.
 enum DotfileRenderer {
 
-    struct NotText: Error {}
-
     private enum Kind {
         case dockerfile, ini, toml, jsonOrYAML
         case text(PlainTextRenderer.Syntax)
@@ -24,7 +22,7 @@ enum DotfileRenderer {
     static func render(url: URL) throws -> NSAttributedString {
         if SQLiteRenderer.isSQLite(url) { return try SQLiteRenderer.render(url: url) }
         if ArchiveRenderer.isArchive(url) { return try ArchiveRenderer.render(url: url) }
-        guard try looksLikeText(url) else { throw NotText() }
+        guard try looksLikeText(url) else { throw TextSource.NotText() }
 
         switch kind(of: url) {
         case .dockerfile:  return try DockerfileRenderer.render(url: url)
@@ -61,6 +59,8 @@ enum DotfileRenderer {
         let first = head.first { !" \t\r\n".utf8.contains($0) }
         return first == UInt8(ascii: "{") || first == UInt8(ascii: "[")
     }
+
+    static var mappedExtensions: Set<String> { Set(byExtension.keys) }
 
     // MARK: - which renderer
 
@@ -120,7 +120,8 @@ enum DotfileRenderer {
     /// not reach, so each of these also needs a declaration in the host app.
     /// `.py`, `.sql`, `.js` and `.php` are declared elsewhere and claimed by
     /// type instead.
-    /// Keep in sync with CONFIG_EXTS and SOURCE_EXTS in build-quicklooks.sh.
+    /// Tests/main.swift fails when one is missing from CONFIG_EXTS and
+    /// SOURCE_EXTS in build-quicklooks.sh.
     private static let byExtension: [String: Kind] = {
         var map: [String: Kind] = [:]
         for e in ["env", "envrc", "fish", "zsh-theme"] { map[e] = .text(.shell) }

@@ -13,48 +13,24 @@ struct XMLHighlighter {
     var nameStyle: (String) -> (NSColor, NSFont) = { _ in (PreviewStyle.tag, PreviewStyle.mono) }
     var attributeColor = PreviewStyle.key
 
-    /// Decoded, line-split text ready to highlight.
-    struct Source {
-        var lines: [String]
-        var truncated: Bool
-        var note: String?
+    /// Text ready to highlight. A minified document, one with a line over
+    /// `TextSource.maxLineLength`, gets line breaks between its tags first.
+    static func source(_ data: Data, totalBytes: Int?, maxLines: Int) throws -> TextSource {
+        let truncated = (totalBytes ?? 0) > data.count
+        let decoded = try TextSource.decode(data, truncated: truncated)
+        return source(decoded.text, totalBytes: totalBytes, truncated: truncated,
+                      notes: decoded.note.map { [$0] } ?? [], maxLines: maxLines)
     }
 
-    /// The first `maxBytes`, decoded by BOM, then UTF-8, then Windows-1252 so
-    /// a Latin-1 document shows its accents instead of replacement marks.
-    static func decode(_ prefix: Data, truncated: Bool, maxLines: Int) -> Source {
-        var note: String?
-        var text: String
-        if prefix.starts(with: [0xFF, 0xFE]) || prefix.starts(with: [0xFE, 0xFF]) {
-            text = String(data: prefix.prefix(prefix.count & ~1), encoding: .utf16) ?? ""
-            note = "UTF-16"
-        } else if let utf8 = (0...min(3, prefix.count)).lazy
-                    .compactMap({ String(data: prefix.dropLast($0), encoding: .utf8) }).first {
-            text = utf8
-        } else {
-            text = String(data: prefix, encoding: .windowsCP1252) ?? String(decoding: prefix, as: UTF8.self)
-            note = "not UTF-8, read as Latin-1"
-        }
-        if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
-        if truncated, let cut = text.lastIndex(of: "\n") { text = String(text[..<cut]) }
-        return split(text, truncated: truncated, maxLines: maxLines, note: note)
-    }
-
-    static func split(_ text: String, truncated: Bool, maxLines: Int, note: String?) -> Source {
-        var text = text.replacingOccurrences(of: "\r\n", with: "\n")
-        var note = note
-        if longestLine(text) > 5000 {
+    static func source(_ text: String, totalBytes: Int?, truncated: Bool, notes: [String],
+                       maxLines: Int) -> TextSource {
+        var text = text
+        var notes = notes
+        if longestLine(text) > TextSource.maxLineLength {
             text = reflow(text, maxLines: maxLines)
-            note = [note, "minified, line breaks added"].compactMap { $0 }.joined(separator: ", ")
+            notes.append("minified, line breaks added")
         }
-        var lines = text.components(separatedBy: "\n")
-        if lines.last == "" { lines.removeLast() }
-        var cut = truncated
-        if lines.count > maxLines {
-            lines = Array(lines.prefix(maxLines))
-            cut = true
-        }
-        return Source(lines: lines, truncated: cut, note: note)
+        return TextSource(text: text, totalBytes: totalBytes, truncated: truncated, notes: notes, maxLines: maxLines)
     }
 
     private static func longestLine(_ text: String) -> Int {
@@ -140,24 +116,19 @@ struct XMLHighlighter {
     }
 
     /// Header, gutter and highlighted body.
-    func document(_ url: URL, _ source: Source, totalBytes: Int?, extraNote: String? = nil) -> NSAttributedString {
+    func document(_ url: URL, _ source: TextSource) -> NSAttributedString {
         var out = Emitter(lineCount: source.lines.count)
         if source.lines.isEmpty {
             out.body.setAttributedString(NSAttributedString())
         } else {
             highlight(Array(source.lines.joined(separator: "\n").unicodeScalars), into: &out)
+            out.endLine()
             out.body.t("\n", PreviewStyle.punct)
         }
 
-        let count = source.lines.count
-        var facts = ["\(count) line\(count == 1 ? "" : "s")"]
-        if let totalBytes { facts.append(formatBytes(totalBytes)) }
-        if let note = source.note { facts.append(note) }
-        if let extraNote { facts.append(extraNote) }
-        if source.truncated { facts.append("truncated") }
-        let header = reportHeader(url, size: nil, facts)
+        let header = source.header(url, cutLines: out.cutLines)
         header.append(out.body)
-        if source.truncated { header.t("\n\u{2026} remainder not shown\n", PreviewStyle.dim) }
+        source.writeFooter(into: header)
         return header
     }
 
@@ -165,21 +136,30 @@ struct XMLHighlighter {
     /// the whole document without caring where lines break.
     private struct Emitter {
         let body = NSMutableAttributedString()
+        private(set) var cutLines = false
         private let width: Int
         private var line = 1
+        private var lineStart = 0
 
         init(lineCount: Int) {
             width = String(max(lineCount, 1)).count
-            body.t(String(format: "%\(width)d  ", line), PreviewStyle.dim)
+            TextSource.writeGutter(line, width: width, into: body)
+            lineStart = body.length
+        }
+
+        mutating func endLine() {
+            if TextSource.cutLine(in: body, from: lineStart) { cutLines = true }
         }
 
         mutating func emit(_ s: ArraySlice<Unicode.Scalar>, _ color: NSColor, _ font: NSFont = PreviewStyle.mono) {
             var first = true
             for piece in s.split(separator: "\n", omittingEmptySubsequences: false) {
                 if !first {
+                    endLine()
                     line += 1
                     body.t("\n", PreviewStyle.punct)
-                    body.t(String(format: "%\(width)d  ", line), PreviewStyle.dim)
+                    TextSource.writeGutter(line, width: width, into: body)
+                    lineStart = body.length
                 }
                 first = false
                 if !piece.isEmpty { body.t(String(String.UnicodeScalarView(piece)), color, font) }
@@ -187,8 +167,31 @@ struct XMLHighlighter {
         }
     }
 
+    /// Open elements are tracked `maxDepth` deep. Past that they are only
+    /// counted: a closing tag is looked up in the stack, and a document of
+    /// tags that never close would make every lookup longer than the last.
+    private struct OpenElements {
+        static let maxDepth = 128
+        private(set) var names: [String] = []
+        private var uncounted = 0
+
+        var last: String? { uncounted > 0 ? nil : names.last }
+
+        mutating func open(_ name: String) {
+            if names.count < OpenElements.maxDepth { names.append(name) } else { uncounted += 1 }
+        }
+
+        mutating func close(_ name: String) {
+            if uncounted > 0 {
+                uncounted -= 1
+            } else if let match = names.lastIndex(of: name) {
+                names.removeSubrange(match...)
+            }
+        }
+    }
+
     private func highlight(_ c: [Unicode.Scalar], into out: inout Emitter) {
-        var open: [String] = []
+        var open = OpenElements()
         var i = 0
 
         func starts(_ s: String, at k: Int) -> Bool {
@@ -237,7 +240,7 @@ struct XMLHighlighter {
 
     /// Colours one `<name attr="v">`, `</name>`, `<name/>` or `<?xml … ?>`,
     /// updates the open-element stack, and returns the index just past it.
-    private func tag(_ c: [Unicode.Scalar], from start: Int, open: inout [String],
+    private func tag(_ c: [Unicode.Scalar], from start: Int, open: inout OpenElements,
                      into out: inout Emitter) -> Int {
         var i = start + 1
         let closing = i < c.count && c[i] == "/"
@@ -282,11 +285,7 @@ struct XMLHighlighter {
         }
 
         if name.isEmpty || instruction || selfClosing { return i }
-        if closing {
-            if let match = open.lastIndex(of: name) { open.removeSubrange(match...) }
-        } else {
-            open.append(name)
-        }
+        if closing { open.close(name) } else { open.open(name) }
         return i
     }
 }

@@ -1,0 +1,107 @@
+[punct] sample.jsonl
+[dim]   •  5 records  •  436 bytes\n\n── 1 ────────────────────────\n
+[punct] {\n  
+[key] "level"
+[punct] : 
+[string] "info"
+[punct] ,\n  
+[key] "msg"
+[punct] : 
+[string] "server started"
+[punct] ,\n  
+[key] "port"
+[punct] : 
+[number] 8080
+[punct] ,\n  
+[key] "tls"
+[punct] : 
+[literal] true
+[punct] ,\n  
+[key] "ts"
+[punct] : 
+[string] "2026-08-19T08:00:00Z"
+[punct] \n}\n\n
+[dim] ── 2 ────────────────────────\n
+[punct] {\n  
+[key] "level"
+[punct] : 
+[string] "warn"
+[punct] ,\n  
+[key] "ms"
+[punct] : 
+[number] 812
+[punct] ,\n  
+[key] "msg"
+[punct] : 
+[string] "slow query"
+[punct] ,\n  
+[key] "tags"
+[punct] : [\n    
+[string] "db"
+[punct] ,\n    
+[string] "pg"
+[punct] \n  ],\n  
+[key] "trace"
+[punct] : 
+[literal] null
+[punct] ,\n  
+[key] "ts"
+[punct] : 
+[string] "2026-08-19T08:00:03Z"
+[punct] \n}\n\n
+[dim] ── 3 ────────────────────────\n
+[punct] {\n  
+[key] "err"
+[punct] : {\n    
+[key] "code"
+[punct] : 
+[number] 500
+[punct] ,\n    
+[key] "detail"
+[punct] : 
+[string] "nil map"
+[punct] ,\n    
+[key] "stack"
+[punct] : [\n      
+[string] "a.go:12"
+[punct] ,\n      
+[string] "b.go:44"
+[punct] \n    ]\n  },\n  
+[key] "level"
+[punct] : 
+[string] "error"
+[punct] ,\n  
+[key] "msg"
+[punct] : 
+[string] "unhandled"
+[punct] \n}\n\n
+[dim] ── 4 ────────────────────────\n
+[string] invalid JSON: 
+[dim] this line is not json at all
+[punct] \n\n
+[dim] ── 5 ────────────────────────\n
+[punct] {\n  
+[key] "empty_arr"
+[punct] : [],\n  
+[key] "empty_obj"
+[punct] : {},\n  
+[key] "nested"
+[punct] : {\n    
+[key] "a"
+[punct] : {\n      
+[key] "b"
+[punct] : {\n        
+[key] "c"
+[punct] : [\n          
+[number] 1
+[punct] ,\n          
+[number] 2
+[punct] ,\n          
+[number] 3.5
+[punct] ,\n          
+[number] -4
+[punct] \n        ]\n      }\n    }\n  },\n  
+[key] "unicode"
+[punct] : 
+[string] "héllo \\"quoted\\"\\ttab"
+[punct] \n}\n\n

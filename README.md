@@ -17,7 +17,7 @@ renders plain, syntax coloured, installed to `~/Applications` — no sudo, no
 | `.conf` `.env` `.tf` `.lock` `.properties` `.service` … | `nl.vincentbruijn.config-text` | `DotfilePreviewer` | nothing |
 | `.go` `.rs` `.kt` `.dart` `.zig` `.lua` `.nix` `.vue` `.vm` `.jsp` `.snap` `.http` `.drl` … | `nl.vincentbruijn.source-text` | `DotfilePreviewer` | nothing |
 | `.py` | `public.python-script` | `DotfilePreviewer` | plain built-in preview |
-| `.sql` | Sequel Ace's `com.sequel-ace.sequel-ace.sql`, else `nl.vincentbruijn.source-text` | `DotfilePreviewer` | plain built-in preview, or nothing |
+| `.sql` | `org.iso.sql` or Sequel Ace's `com.sequel-ace.sequel-ace.sql`, whichever an installed app declares, else `nl.vincentbruijn.source-text` | `DotfilePreviewer` | plain built-in preview, or nothing |
 | `.php` `.phtml` | `public.php-script` | `DotfilePreviewer` | plain built-in preview |
 | `.js` `.mjs` | `com.netscape.javascript-source` | `DotfilePreviewer` | plain built-in preview |
 | `.sqlite` `.sqlite3` `.db` `.db3` `.s3db` `.sl3` `.gpkg` `.mbtiles` | `nl.vincentbruijn.sqlite` | `SQLitePreviewer` | nothing |
@@ -58,8 +58,30 @@ can also turn any of them off individually.
 ./build-quicklooks.sh --uninstall    # remove it again
 ```
 
-Sample files with the awkward cases live in `samples/`. Space-bar them after
-installing to check nothing regressed.
+Sample files with the awkward cases live in `samples/`. `Tests/run.sh` renders
+every one of them and compares the result with a recorded copy; see
+[Tests](#tests).
+
+## Configuration
+
+Previews use a 14-point monospaced font. To change the size, create
+`~/.config/quicklooks/config.json`:
+
+```sh
+mkdir -p ~/.config/quicklooks
+echo '{ "fontSize": 16 }' > ~/.config/quicklooks/config.json
+qlmanage -r && qlmanage -r cache
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `fontSize` | `14` | text size in points, held to 9–36 |
+
+The file is read once when a previewer starts, so reset Quick Look as above
+after a change. A file that is missing or wrong is ignored, and a setting that
+is not a number keeps its default. The previewers are sandboxed; an entitlement
+in `build-quicklooks.sh` lets them read that one folder and nothing else
+outside the file being previewed.
 
 ## Why this is needed at all
 
@@ -150,26 +172,29 @@ The host app exists only because an extension must ship inside an app, and a
 UTI must be declared by something LaunchServices knows about. One appex can
 claim several types, which is how `.ini` and `.toml` share a previewer. Each
 links with `-e _NSExtensionMain` rather than `main` — the one part that is not
-plist wiring — and is ad-hoc signed with App Sandbox on. Nothing declares
+plist wiring — and is ad-hoc signed with App Sandbox on, plus read-only access
+to `~/.config/quicklooks/`. Nothing declares
 `CFBundleDocumentTypes`, so your editor stays the default opener.
 
 | Path | Role |
 | --- | --- |
 | `build-quicklooks.sh` | builds, signs and installs everything |
 | `Sources/App/` | the host app |
+| `Sources/Core/PreviewConfig.swift` | reads `~/.config/quicklooks/config.json` |
 | `Sources/Core/PreviewStyle.swift` | shared palette and the `t()` append helper |
 | `Sources/Core/TextPreviewController.swift` | scrolling monospace view, base class |
+| `Sources/Core/TextSource.swift` | reads and decodes a text file once, for every line-based format |
 | `Sources/Core/ByteReader.swift` | bounds-checked binary reads, and the report header |
 | `Sources/Formats/<Format>/` | one folder per format: its renderer and its controller |
 | `Sources/Formats/*/*Renderer.swift` | file bytes to attributed string |
 | `Sources/Formats/*/*PreviewViewController.swift` | four-line subclass naming its renderer |
 | `Sources/Formats/JSON/JSONValue.swift` | order-preserving JSON parser and pretty-printer |
-| `Sources/Formats/XML/XMLHighlighter.swift` | XML tokenizer shared by the plist, XML and ImpEx previewers |
+| `Sources/Formats/XML/XMLHighlighter.swift` | XML tokenizer shared by the plist and XML previewers |
 | `Sources/Formats/Dotfile/` | text sniffing, and filename → renderer |
 | `Sources/Formats/Folder/` | the folder list, built from views instead of text |
-| `install-dev-utis.sh` | superseded, see below |
+| `Tests/` | the test runner, and the recorded output of every sample |
 
-Every extension is compiled with the two `Core/` view files; the rest it lists
+Every extension is compiled with the five `Core/` files; the rest it lists
 itself in the `EXTENSIONS` array, by path relative to `Sources/`. Formats
 reuse each other's renderers, the dotfile previewer most of all, so a folder
 groups code by format, not by extension. Adding a format takes a folder with a
@@ -182,13 +207,24 @@ format and copy the plist bodies out of that script.
 All share the palette in `PreviewStyle.swift` and read a bounded prefix —
 `quicklookd` kills slow previews — noting in the header when output was cut.
 Caps are the `render` defaults. Each renderer comments the cases that look like
-markup but are not.
+markup but are not. Rendering runs off the main thread, so a slow file does not
+freeze the preview panel.
+
+**Text** is read the same way for every line-based format, by
+`TextSource.swift`: at most 4 MB and 5,000 lines. A byte order mark is
+honored and dropped, UTF-16 included. A file that is not UTF-8 is read as
+Latin-1 and the header says so; the dotfile previewer is stricter and refuses
+it, since it also receives every binary without an extension. Windows line ends are folded. A line over 5,000
+characters is colored whole and then cut, with a count of what was left out, so
+a quote that closes past the cut still closes and a minified bundle stays
+fast to lay out.
 
 **JSON and JSONL** share a hand-written parser. `JSONSerialization` returns an
 unordered dictionary and pushes numbers through `NSNumber`, turning `1.0` into
 `1`. `JSONValue.swift` keeps both order and source text, and one `sortKeys`
 flag decides the rest: JSONL sorts so records diff by eye; `.json` keeps its
 author's order. Malformed documents report line and column, and still show it.
+Numbers follow the JSON grammar, so `01`, `.5` and `1.` are reported too.
 JSONC, like `tsconfig.json`, is shown as written, comments kept.
 
 **YAML** and **INI/TOML** highlight rather than parse, so half-written files
@@ -214,8 +250,7 @@ stored) and OpenStep plists have no readable source; they are decoded with
 says when that happened.
 
 **XML** uses the same tokenizer as plists, with attribute names coloured instead
-of element text. UTF-16 is read by its byte order mark, and a document that is
-not UTF-8 is read as Latin-1 rather than shown with replacement marks. A
+of element text. A
 minified document, with a line over 5,000 characters, gets line breaks between
 adjacent tags, indented by depth, before the 5,000-line cap applies; the header
 says so. SVG, XHTML and other types conform to `public.xml`, but claiming it
@@ -229,8 +264,10 @@ version of up to five sampled classes. A tar has no index, so each header is
 read and the member data is skipped: a seek for `.tar`, decompress-and-discard
 for `.tar.gz`. Like the SQLite counts, that runs under a 2-second budget, and a
 listing cut short says how far it got. A plain `.gz` shows the original name,
-its size and, if it is text, its first 200 lines. A damaged or truncated
-archive shows what was read and what went wrong. A file that is not an archive
+its size and, if it is text, its first 200 lines. Gzip is read with zlib, which
+checks the checksum and carries on into the next member of a file made by
+concatenating several. A damaged or truncated archive, a tar that ends inside
+a member included, shows what was read and what went wrong. A file that is not an archive
 at all is thrown back for the icon view.
 
 **Class files** are shown as the declaration they compile from: modifiers,
@@ -245,7 +282,8 @@ their modifiers, `$macro` definitions and references, `#%` code execution, and
 quoted values, including ones that span lines. A header and its rows line up in
 columns when the block has at most 1,000 rows and every cell is at most 48
 characters. Wider blocks, like translation exports, are left as written. The
-preview scrolls sideways instead of wrapping.
+preview scrolls sideways instead of wrapping, and a long line is cut like in
+any other text file.
 
 **Logs** are read from the end, the last 1 MB and at most 5,000 lines, since
 that is where the recent lines are. The first level word on a line (`ERROR`,
@@ -303,23 +341,64 @@ only with the next event, so a normal button stays pressed until then.
 columns, indexes and 10 rows for the first 20. The database is opened
 read-only with `immutable=1`, so WAL writes not yet checkpointed are not shown.
 Counts use `count(1)`, which a deadline can interrupt, unlike `count(*)`.
+The file is treated as untrusted: `trusted_schema` is off, cell sizes are
+checked, and a value over 64 MB is reported, not loaded. The storage tables of
+an FTS or R-tree table are folded into it only when a virtual table of that
+kind and name exists, so an ordinary table named `notes_data` stays listed.
 
-## install-dev-utis.sh
-
-The original approach, kept for reference. It writes a stub
-`~/Applications/DevUTIs.app` carrying `UTImportedTypeDeclarations` for YAML and
-JSONL and nothing else, which needs no Xcode at all.
-
-It is superseded. Its YAML half never worked, for the reason above, and the host
-app now declares the JSONL type itself. If you have it installed, remove it:
+## Tests
 
 ```sh
-./install-dev-utis.sh --uninstall
+Tests/run.sh             # everything, about a minute
+Tests/run.sh --golden    # only compare the samples with Tests/golden
+Tests/run.sh --update    # rewrite Tests/golden; review the diff
+Tests/run.sh --damaged --seed 7 --iterations 2000
 ```
+
+The runner compiles the renderers without the view code and renders each file
+in a child process, so a renderer that traps fails one test, not the run.
+The child runs with a fixed locale and time zone. A wrong option, or an
+iteration count below 1, stops the run with exit status 64 before anything is
+rendered.
+
+- **Samples.** Each file in `samples/` is rendered and compared with
+  `Tests/golden/<name>.txt`, which records the text and the color of every run.
+  After a change that is meant to alter output, run `--update` and read the
+  diff.
+- **Built files.** Archives, databases and text made by the runner for the
+  cases a sample cannot hold: a tar size field that overflows, a truncated
+  tar, a gzip of several members, a 512 MB member under a short deadline, a
+  5 MB one-line file, a byte order mark, Windows line ends, Latin-1.
+- **Damaged copies.** Every sample is damaged 150 times, the same way on each
+  run, and must render or be refused within 4 seconds without crashing. A
+  failure prints the command that rebuilds the file. `--damaged` runs this
+  part and the samples only, with any seed and count, and includes the fonts.
+- **Configuration.** A wrong, empty or missing config file gives the defaults,
+  and the font size is held to its range.
+- **Declared extensions.** Every extension `DotfileRenderer.swift` highlights
+  must be in `CONFIG_EXTS` or `SOURCE_EXTS` in `build-quicklooks.sh`.
+
+The view controllers and the plists are not covered. Check those by installing
+and pressing space on the samples.
+
+## Adding an extension
 
 To preview another undeclared extension, add it to `CONFIG_EXTS` or
 `SOURCE_EXTS` in `build-quicklooks.sh` and, for highlighting, to
-`Sources/Formats/Dotfile/DotfileRenderer.swift`.
+`Sources/Formats/Dotfile/DotfileRenderer.swift`. The tests fail when the
+second is done without the first.
+
+An earlier version of this project shipped `install-dev-utis.sh`, which wrote a
+stub `~/Applications/DevUTIs.app` declaring types for YAML and JSONL. Its YAML
+half never worked, for the reason above, and the host app now declares the
+JSONL type itself, so the script is gone. If you still have that app, remove
+it:
+
+```sh
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+"$LSREGISTER" -u ~/Applications/DevUTIs.app
+rm -rf ~/Applications/DevUTIs.app
+```
 
 ## Debugging
 

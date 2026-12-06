@@ -1,0 +1,189 @@
+[punct] sample.yaml
+[dim]   •  38 lines  •  663 bytes\n\n 1  
+[tag] %YAML 1.2
+[punct] \n
+[dim]  2  
+[literal] ---
+[punct] \n
+[dim]  3  
+[comment] # a leading comment
+[punct] \n
+[dim]  4  
+[key] name
+[punct] : 
+[string] quicklooks
+[punct]           
+[comment] # trailing comment
+[punct] \n
+[dim]  5  
+[key] url
+[punct] : 
+[string] https://example.com/a:b
+[punct] \n
+[dim]  6  
+[key] port
+[punct] : 
+[number] 8080
+[punct] \n
+[dim]  7  
+[key] ratio
+[punct] : 
+[number] 3.14
+[punct] \n
+[dim]  8  
+[key] hex
+[punct] : 
+[number] 0x1F
+[punct] \n
+[dim]  9  
+[key] enabled
+[punct] : 
+[literal] true
+[punct] \n
+[dim] 10  
+[key] missing
+[punct] : 
+[literal] null
+[punct] \n
+[dim] 11  
+[key] tilde
+[punct] : 
+[literal] ~
+[punct] \n
+[dim] 12  
+[key] version
+[punct] : 
+[string] "1.0"
+[punct]             
+[comment] # quoted, stays a string
+[punct] \n
+[dim] 13  
+[key] apostrophe
+[punct] : 
+[string] 'it''s fine'
+[punct] \n
+[dim] 14  
+[key] hash_in_string
+[punct] : 
+[string] "value # not a comment"
+[punct] \n
+[dim] 15  
+[key] anchor
+[punct] : 
+[tag] &base
+[punct] \n
+[dim] 16  
+[punct]   
+[key] retries
+[punct] : 
+[number] 3
+[punct] \n
+[dim] 17  
+[key] merged
+[punct] :\n
+[dim] 18  
+[punct]   
+[key] <<
+[punct] : 
+[tag] *base
+[punct] \n
+[dim] 19  
+[punct]   
+[key] timeout
+[punct] : 
+[number] 30
+[punct] \n
+[dim] 20  
+[key] flow_map
+[punct] : {
+[key] a
+[punct] : 
+[number] 1
+[punct] , 
+[key] b
+[punct] : 
+[string] two
+[punct] , 
+[key] c
+[punct] : [
+[string] x
+[punct] , 
+[string] y
+[punct] ]}\n
+[dim] 21  
+[key] flow_seq
+[punct] : [
+[number] 1
+[punct] , 
+[number] 2
+[punct] , 
+[string] "three"
+[punct] ]\n
+[dim] 22  
+[key] empty_value
+[punct] :\n
+[dim] 23  
+[key] list
+[punct] :\n
+[dim] 24  
+[punct]   - 
+[string] one
+[punct] \n
+[dim] 25  
+[punct]   - 
+[key] key
+[punct] : 
+[string] nested
+[punct] \n
+[dim] 26  
+[punct]     
+[key] other
+[punct] : 
+[number] 2
+[punct] \n
+[dim] 27  
+[punct]   - - 
+[string] deep
+[punct] \n
+[dim] 28  
+[punct]     - 
+[string] deeper
+[punct] \n
+[dim] 29  
+[key] script
+[punct] : 
+[literal] |
+[punct] \n
+[dim] 30  
+[string]   #!/bin/sh
+[punct] \n
+[dim] 31  
+[string]   echo "not: a key"   # not a comment either
+[punct] \n
+[dim] 32  
+[string]   exit 0
+[punct] \n
+[dim] 33  
+[key] folded
+[punct] : 
+[literal] >-
+[punct] \n
+[dim] 34  
+[string]   wrapped text
+[punct] \n
+[dim] 35  
+[string]   more text
+[punct] \n
+[dim] 36  
+[key] after_block
+[punct] : 
+[string] back-to-normal
+[punct] \n
+[dim] 37  
+[key] unterminated
+[punct] : 
+[string] "oops
+[punct] \n
+[dim] 38  
+[literal] ...
+[punct] \n

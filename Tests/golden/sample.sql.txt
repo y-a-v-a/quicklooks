@@ -1,0 +1,470 @@
+[punct] sample.sql
+[dim]   •  57 lines  •  2 KB\n\n 1  
+[comment] -- Builds sample.sqlite: sqlite3 sample.sqlite < sample.sql
+[punct] \n
+[dim]  2  
+[literal] PRAGMA
+[plain]  application_id = 0x51554C4B;    
+[comment] -- 'QULK', shown as a FourCC
+[punct] \n
+[dim]  3  
+[literal] PRAGMA
+[plain]  user_version = 
+[number] 7
+[plain] ;
+[punct] \n
+[dim]  4  
+[punct] \n
+[dim]  5  
+[literal] CREATE
+[plain]  
+[literal] TABLE
+[plain]  teams (
+[punct] \n
+[dim]  6  
+[punct]   
+[plain] id    
+[literal] INTEGER
+[plain]  
+[literal] PRIMARY
+[plain]  
+[literal] KEY
+[plain] ,
+[punct] \n
+[dim]  7  
+[punct]   
+[plain] name  
+[literal] TEXT
+[plain]  
+[literal] NOT
+[plain]  
+[literal] NULL
+[plain]  
+[literal] UNIQUE
+[punct] \n
+[dim]  8  
+[plain] );
+[punct] \n
+[dim]  9  
+[punct] \n
+[dim] 10  
+[literal] CREATE
+[plain]  
+[literal] TABLE
+[plain]  users (
+[punct] \n
+[dim] 11  
+[punct]   
+[plain] id          
+[literal] INTEGER
+[plain]  
+[literal] PRIMARY
+[plain]  
+[literal] KEY
+[plain]  
+[literal] AUTOINCREMENT
+[plain] ,
+[punct] \n
+[dim] 12  
+[punct]   
+[plain] email       
+[literal] TEXT
+[plain]  
+[literal] NOT
+[plain]  
+[literal] NULL
+[plain] ,
+[punct] \n
+[dim] 13  
+[punct]   
+[plain] team_id     
+[literal] INTEGER
+[plain]  
+[literal] REFERENCES
+[plain]  teams(id) 
+[literal] ON
+[plain]  
+[literal] DELETE
+[plain]  
+[literal] SET
+[plain]  
+[literal] NULL
+[plain] ,
+[punct] \n
+[dim] 14  
+[punct]   
+[plain] bio         
+[literal] TEXT
+[plain] ,
+[punct] \n
+[dim] 15  
+[punct]   
+[plain] avatar      
+[literal] BLOB
+[plain] ,
+[punct] \n
+[dim] 16  
+[punct]   
+[plain] score       
+[literal] REAL
+[plain]  
+[literal] DEFAULT
+[plain]  
+[number] 0
+[plain] .0,
+[punct] \n
+[dim] 17  
+[punct]   
+[plain] created_at  
+[literal] TEXT
+[plain]  
+[literal] DEFAULT
+[plain]  CURRENT_TIMESTAMP,
+[punct] \n
+[dim] 18  
+[punct]   
+[plain] email_lower 
+[literal] TEXT
+[plain]  
+[literal] GENERATED
+[plain]  
+[literal] ALWAYS
+[plain]  
+[literal] AS
+[plain]  (lower(email)) 
+[literal] VIRTUAL
+[punct] \n
+[dim] 19  
+[plain] );
+[punct] \n
+[dim] 20  
+[literal] CREATE
+[plain]  
+[literal] UNIQUE
+[plain]  
+[literal] INDEX
+[plain]  users_email 
+[literal] ON
+[plain]  users (email);
+[punct] \n
+[dim] 21  
+[literal] CREATE
+[plain]  
+[literal] INDEX
+[plain]  users_active 
+[literal] ON
+[plain]  users (team_id) 
+[literal] WHERE
+[plain]  team_id 
+[literal] IS
+[plain]  
+[literal] NOT
+[plain]  
+[literal] NULL
+[plain] ;
+[punct] \n
+[dim] 22  
+[punct] \n
+[dim] 23  
+[comment] -- A name that needs quoting, and a composite key without a rowid.
+[punct] \n
+[dim] 24  
+[literal] CREATE
+[plain]  
+[literal] TABLE
+[plain]  
+[string] "order ""items"""
+[plain]  (
+[punct] \n
+[dim] 25  
+[punct]   
+[plain] order_id  
+[literal] INTEGER
+[plain] ,
+[punct] \n
+[dim] 26  
+[punct]   
+[plain] line      
+[literal] INTEGER
+[plain] ,
+[punct] \n
+[dim] 27  
+[punct]   
+[plain] sku       
+[literal] TEXT
+[plain] ,
+[punct] \n
+[dim] 28  
+[punct]   
+[literal] PRIMARY
+[plain]  
+[literal] KEY
+[plain]  (order_id, line)
+[punct] \n
+[dim] 29  
+[plain] ) 
+[literal] WITHOUT
+[plain]  
+[literal] ROWID
+[plain] ;
+[punct] \n
+[dim] 30  
+[punct] \n
+[dim] 31  
+[literal] CREATE
+[plain]  
+[literal] TABLE
+[plain]  empty_table (x);
+[punct] \n
+[dim] 32  
+[punct] \n
+[dim] 33  
+[comment] -- Full-text search: a virtual table plus the shadow tables it creates.
+[punct] \n
+[dim] 34  
+[literal] CREATE
+[plain]  
+[literal] VIRTUAL
+[plain]  
+[literal] TABLE
+[plain]  notes 
+[literal] USING
+[plain]  fts5(title, body);
+[punct] \n
+[dim] 35  
+[punct] \n
+[dim] 36  
+[literal] CREATE
+[plain]  
+[literal] VIEW
+[plain]  team_sizes 
+[literal] AS
+[punct] \n
+[dim] 37  
+[punct]   
+[literal] SELECT
+[plain]  t.name, count(u.id) 
+[literal] AS
+[plain]  members   
+[comment] -- one row per team
+[punct] \n
+[dim] 38  
+[punct]   
+[literal] FROM
+[plain]  teams t 
+[literal] LEFT
+[plain]  
+[literal] JOIN
+[plain]  users u 
+[literal] ON
+[plain]  u.team_id = t.id
+[punct] \n
+[dim] 39  
+[punct]   
+[literal] GROUP
+[plain]  
+[literal] BY
+[plain]  t.id;
+[punct] \n
+[dim] 40  
+[punct] \n
+[dim] 41  
+[literal] CREATE
+[plain]  
+[literal] TRIGGER
+[plain]  users_touch AFTER 
+[literal] UPDATE
+[plain]  OF email 
+[literal] ON
+[plain]  users
+[punct] \n
+[dim] 42  
+[literal] BEGIN
+[punct] \n
+[dim] 43  
+[punct]   
+[literal] UPDATE
+[plain]  users 
+[literal] SET
+[plain]  created_at = 
+[string] 'it''s changed'
+[plain]  
+[literal] WHERE
+[plain]  id = NEW.id;
+[punct] \n
+[dim] 44  
+[literal] END
+[plain] ;
+[punct] \n
+[dim] 45  
+[punct] \n
+[dim] 46  
+[literal] INSERT
+[plain]  
+[literal] INTO
+[plain]  teams (name) 
+[literal] VALUES
+[plain]  (
+[string] 'Platform'
+[plain] ), (
+[string] 'Design'
+[plain] ), (
+[string] 'Data'
+[plain] );
+[punct] \n
+[dim] 47  
+[literal] INSERT
+[plain]  
+[literal] INTO
+[plain]  users (email, team_id, bio, avatar, score) 
+[literal] VALUES
+[punct] \n
+[dim] 48  
+[punct]   
+[plain] (
+[string] 'ada@example.com'
+[plain] , 
+[number] 1
+[plain] , 
+[string] 'Wrote the first program.'
+[plain] , x'89504E470D0A1A0A', 
+[number] 99
+[plain] .5),
+[punct] \n
+[dim] 49  
+[punct]   
+[plain] (
+[string] 'grace@example.com'
+[plain] , 
+[number] 1
+[plain] , 'Line one
+[punct] \n
+[dim] 50  
+[plain] line two	
+[literal] with
+[plain]  a tab', 
+[literal] NULL
+[plain] , 
+[number] 87
+[plain] ),
+[punct] \n
+[dim] 51  
+[punct]   
+[plain] (
+[string] 'linus@example.com'
+[plain] , 
+[literal] NULL
+[plain] , 
+[literal] NULL
+[plain] , zeroblob(
+[number] 2048
+[plain] ), -1.25e-3),
+[punct] \n
+[dim] 52  
+[punct]   
+[plain] (
+[string] 'émilie@example.com'
+[plain] , 
+[number] 2
+[plain] , 
+[string] 'Unicode: café — naïve — 日本語'
+[plain] , 
+[literal] NULL
+[plain] , 
+[number] 0
+[plain] ),
+[punct] \n
+[dim] 53  
+[punct]   
+[plain] (
+[string] 'long@example.com'
+[plain] , 
+[number] 3
+[plain] , 
+[string] 'A very long biography that goes on well past the forty characters a cell is allowed before it is clipped.'
+[plain] , 
+[literal] NULL
+[plain] , 1e100);
+[punct] \n
+[dim] 54  
+[literal] INSERT
+[plain]  
+[literal] INTO
+[plain]  
+[string] "order ""items"""
+[plain]  
+[literal] VALUES
+[plain]  (
+[number] 1
+[plain] , 
+[number] 1
+[plain] , 
+[string] 'SKU-1'
+[plain] ), (
+[number] 1
+[plain] , 
+[number] 2
+[plain] , 
+[string] 'SKU-2'
+[plain] ), (
+[number] 2
+[plain] , 
+[number] 1
+[plain] , 
+[string] 'SKU-3'
+[plain] );
+[punct] \n
+[dim] 55  
+[literal] INSERT
+[plain]  
+[literal] INTO
+[plain]  notes 
+[literal] VALUES
+[plain]  (
+[string] 'Quick Look'
+[plain] , 
+[string] 'Space bar previews for SQLite.'
+[plain] );
+[punct] \n
+[dim] 56  
+[literal] WITH
+[plain]  RECURSIVE n(i) 
+[literal] AS
+[plain]  (
+[literal] SELECT
+[plain]  
+[number] 1
+[plain]  
+[literal] UNION
+[plain]  
+[literal] ALL
+[plain]  
+[literal] SELECT
+[plain]  i + 
+[number] 1
+[plain]  
+[literal] FROM
+[plain]  n 
+[literal] WHERE
+[plain]  i < 
+[number] 40
+[plain] )
+[punct] \n
+[dim] 57  
+[literal] INSERT
+[plain]  
+[literal] INTO
+[plain]  users (email, team_id, score) 
+[literal] SELECT
+[plain]  
+[string] 'user'
+[plain]  || i || 
+[string] '@example.com'
+[plain] , i % 
+[number] 3
+[plain]  + 
+[number] 1
+[plain] , i 
+[literal] FROM
+[plain]  n;
+[punct] \n

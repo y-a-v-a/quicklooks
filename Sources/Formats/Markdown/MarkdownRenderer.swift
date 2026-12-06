@@ -11,17 +11,8 @@ import AppKit
 enum MarkdownRenderer {
 
     static func render(url: URL, maxBytes: Int = 2 << 20) throws -> NSAttributedString {
-        let size = fileSize(url) ?? 0
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        let data = try handle.read(upToCount: maxBytes) ?? Data()
-        var source = String(data: data, encoding: .utf8)
-            ?? String(data: data, encoding: .isoLatin1) ?? ""
-        source = source.replacingOccurrences(of: "\r\n", with: "\n")
-
-        let lines = source.reduce(into: 1) { n, c in if c == "\n" { n += 1 } }
-        var facts = ["\(lines.formatted()) line\(lines == 1 ? "" : "s")"]
-        if size > data.count { facts.append("first \(formatBytes(data.count)) shown") }
+        let text = try TextSource.read(url, maxBytes: maxBytes, maxLines: .max)
+        let source = text.lines.joined(separator: "\n")
 
         let (frontMatter, markdown) = splitFrontMatter(source)
         let parsed = try AttributedString(markdown: markdown, options: .init(
@@ -29,7 +20,7 @@ enum MarkdownRenderer {
             interpretedSyntax: .full,
             failurePolicy: .returnPartiallyParsedIfPossible))
 
-        let out = reportHeader(url, size: size, facts)
+        let out = text.header(url)
         if let frontMatter {
             let box = MarkdownBlock(.fill(MarkdownStyle.frontMatterFill), padding: 16, marginBelow: 18)
             out.append(NSAttributedString(string: frontMatter + "\n", attributes: [

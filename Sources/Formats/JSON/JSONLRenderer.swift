@@ -33,6 +33,7 @@ enum JSONLRenderer {
     }
 
     private static func lines(in data: Data, partial: Bool) -> [Data] {
+        let data = data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data
         var lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
         if partial, !lines.isEmpty { lines.removeLast() } // trailing fragment
         return lines

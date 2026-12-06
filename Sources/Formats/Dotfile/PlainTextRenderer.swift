@@ -57,179 +57,244 @@ enum PlainTextRenderer {
     /// Reads at most `maxBytes` and renders at most `maxLines` lines.
     static func render(url: URL, syntax: Syntax, maxBytes: Int = 4 << 20,
                        maxLines: Int = 5000) throws -> NSAttributedString {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-
-        let totalBytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
-        let data = try handle.read(upToCount: maxBytes) ?? Data()
-        var truncated = (totalBytes ?? 0) > data.count
-
-        var text = String(decoding: data, as: UTF8.self)
-        if truncated, let cut = text.lastIndex(of: "\n") { text = String(text[..<cut]) }
-        let minified = syntax.reflowsMinified && CodeReflow.isMinified(text)
-        if minified { text = CodeReflow.reflow(text, maxLines: maxLines) }
-
-        var lines = text.components(separatedBy: "\n")
-        if lines.last == "" { lines.removeLast() }
-        if lines.count > maxLines {
-            lines = Array(lines.prefix(maxLines))
-            truncated = true
-        }
-
-        let body = NSMutableAttributedString()
-        let gutter = String(max(lines.count, 1)).count
+        let source = try read(url, syntax, maxBytes: maxBytes, maxLines: maxLines)
+        let tokens = Tokens(syntax)
         var inBlock = false
 
-        for (offset, line) in lines.enumerated() {
-            body.t(String(format: "%\(gutter)d  ", offset + 1), PreviewStyle.dim)
-            let c = Array(line.hasSuffix("\r") ? String(line.dropLast()) : line)
-            inBlock = scanLine(c, syntax, inBlock: inBlock, into: body)
-            body.t("\n", PreviewStyle.punct)
+        return source.document(url) { _, line, body in
+            inBlock = scanLine(line, syntax, tokens, inBlock: inBlock, into: body)
         }
-
-        let header = NSMutableAttributedString()
-        header.t(url.lastPathComponent, PreviewStyle.punct)
-        header.t("  \u{2022}  \(lines.count) line\(lines.count == 1 ? "" : "s")", PreviewStyle.dim)
-        if let totalBytes {
-            header.t("  \u{2022}  \(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file))", PreviewStyle.dim)
-        }
-        if minified { header.t("  \u{2022}  minified, line breaks added", PreviewStyle.dim) }
-        header.t(truncated ? "  \u{2022}  truncated\n\n" : "\n\n", PreviewStyle.dim)
-
-        header.append(body)
-        if truncated {
-            header.t("\n\u{2026} remainder not shown\n", PreviewStyle.dim)
-        }
-        return header
     }
 
-    /// Colours one line and returns whether a block comment is still open.
-    /// Also used by the Markdown previewer for fenced code blocks.
-    static func scanLine(_ c: [Character], _ syntax: Syntax, inBlock: Bool,
+    // MARK: - scanning
+
+    // Lines are scanned as UTF-16 units, not Characters. Every marker this
+    // renderer knows is ASCII, and a minified bundle is megabytes of one line:
+    // Unicode property lookups per Character made that take seconds.
+    private typealias Unit = UInt16
+
+    private static func unit(_ scalar: Unicode.Scalar) -> Unit { Unit(scalar.value) }
+
+    private static let space = unit(" "), tab = unit("\t"), dash = unit("-"), dot = unit(".")
+    private static let equals = unit("="), dollar = unit("$"), backslash = unit("\\"), apostrophe = unit("'")
+    private static let colon = unit(":"), semicolon = unit(";"), openParen = unit("("), underscore = unit("_")
+    private static let openBrace = unit("{"), closeBrace = unit("}")
+    private static let export = Array("export ".utf16)
+    private static let slashes = Array("//".utf16)
+    private static let specialVariables = Set("?#@*!$-0123456789".utf16)
+
+    private static let alphanumerics = CharacterSet.alphanumerics
+    private static let digits = CharacterSet.decimalDigits
+
+    private static func isAlphanumeric(_ u: Unit) -> Bool {
+        if u < 0x80 { return (u >= 0x30 && u <= 0x39) || (u | 0x20 >= 0x61 && u | 0x20 <= 0x7A) }
+        guard let scalar = Unicode.Scalar(u) else { return false }
+        return alphanumerics.contains(scalar)
+    }
+
+    private static func isWord(_ u: Unit) -> Bool { u == underscore || isAlphanumeric(u) }
+
+    private static func isDigit(_ u: Unit) -> Bool {
+        if u < 0x80 { return u >= 0x30 && u <= 0x39 }
+        guard let scalar = Unicode.Scalar(u) else { return false }
+        return digits.contains(scalar)
+    }
+
+    /// The markers of a syntax as UTF-16, made once per file: they are
+    /// compared at every position of every line.
+    private struct Tokens {
+        let lineComments: [[Unit]]
+        let blockOpen: [Unit]
+        let blockClose: [Unit]
+        let quotes: [Unit]
+        let stringPrefixes: Set<Unit>
+
+        init(_ syntax: Syntax) {
+            lineComments = syntax.lineComments.map { Array($0.utf16) }
+            blockOpen = Array((syntax.blockComment?.open ?? "").utf16)
+            blockClose = Array((syntax.blockComment?.close ?? "").utf16)
+            quotes = syntax.quotes.flatMap { Array(String($0).utf16) }
+            stringPrefixes = Set(syntax.stringPrefixes.flatMap { Array(String($0).utf16) })
+        }
+    }
+
+    /// Minified code, with a line over `TextSource.maxLineLength`, gets line
+    /// breaks first when the syntax asks for it, as XMLHighlighter does for XML.
+    private static func read(_ url: URL, _ syntax: Syntax, maxBytes: Int, maxLines: Int) throws -> TextSource {
+        guard syntax.reflowsMinified else {
+            return try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
+        }
+        let totalBytes = fileSize(url)
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: maxBytes) ?? Data()
+        let truncated = (totalBytes ?? 0) > data.count
+        let decoded = try TextSource.decode(data, truncated: truncated)
+        var text = decoded.text
+        var notes = decoded.note.map { [$0] } ?? []
+        if CodeReflow.isMinified(text, limit: TextSource.maxLineLength) {
+            text = CodeReflow.reflow(text, maxLines: maxLines)
+            notes.append("minified, line breaks added")
+        }
+        return TextSource(text: text, totalBytes: totalBytes, truncated: truncated, notes: notes, maxLines: maxLines)
+    }
+
+    /// Colors one line and returns whether a block comment is still open.
+    /// For the Markdown previewer's fenced code blocks.
+    static func scanLine(_ line: String, _ syntax: Syntax, inBlock: Bool,
+                         into out: NSMutableAttributedString) -> Bool {
+        scanLine(line, syntax, Tokens(syntax), inBlock: inBlock, into: out)
+    }
+
+    /// Colors one line and returns whether a block comment is still open.
+    ///
+    /// The line goes in whole, as plain text, and tokens are then painted
+    /// over it by range. One append per line instead of one per token.
+    private static func scanLine(_ line: String, _ syntax: Syntax, _ tokens: Tokens, inBlock: Bool,
                                  into out: NSMutableAttributedString) -> Bool {
-        var i = 0
-        if inBlock, let block = syntax.blockComment {
-            guard let close = find(block.close, in: c, from: 0) else {
-                out.t(String(c), PreviewStyle.comment)
-                return true
-            }
-            i = close + block.close.count
-            out.t(String(c[..<i]), PreviewStyle.comment)
+        let c = Array(line.utf16)
+        let base = out.length
+        out.t(line, PreviewStyle.plain)
+        func emit(_ range: Range<Int>, _ color: NSColor) {
+            guard !range.isEmpty, color != PreviewStyle.plain else { return }
+            out.addAttribute(.foregroundColor, value: color,
+                             range: NSRange(location: base + range.lowerBound, length: range.count))
         }
 
-        let indent = i + c[i...].prefix { $0 == " " || $0 == "\t" }.count
-        out.t(String(c[i..<indent]), PreviewStyle.punct)
+        var i = 0
+        if inBlock, !tokens.blockClose.isEmpty {
+            guard let close = find(tokens.blockClose, in: c, from: 0) else {
+                emit(0..<c.count, PreviewStyle.comment)
+                return true
+            }
+            i = close + tokens.blockClose.count
+            emit(0..<i, PreviewStyle.comment)
+        }
+
+        var indent = i
+        while indent < c.count, c[indent] == space || c[indent] == tab { indent += 1 }
+        emit(i..<indent, PreviewStyle.punct)
         i = indent
 
         // `export PATH=…`, `FOO=bar`, `key = value`. Shell forbids the spaces
         // around `=`; config files allow them.
         if syntax.assignments {
             var j = i
-            if syntax.variables, c.count - j > 7, String(c[j..<j + 7]) == "export " {
-                out.t("export", PreviewStyle.literal)
-                out.t(" ", PreviewStyle.punct)
-                j += 7
+            if syntax.variables, c.count - j > export.count, matches(export, c, at: j) {
+                emit(j..<j + export.count - 1, PreviewStyle.literal)
+                emit(j + export.count - 1..<j + export.count, PreviewStyle.punct)
+                j += export.count
                 i = j
             }
-            while j < c.count, c[j].isLetter || c[j].isNumber || "_.-".contains(c[j]) { j += 1 }
+            while j < c.count, isWord(c[j]) || c[j] == dot || c[j] == dash { j += 1 }
             var eq = j
-            if !syntax.variables { while eq < c.count, c[eq] == " " || c[eq] == "\t" { eq += 1 } }
-            if j > i, eq < c.count, c[eq] == "=", c[i] != "-" {
-                out.t(String(c[i..<j]), PreviewStyle.key)
-                out.t(String(c[j...eq]), PreviewStyle.punct)
+            if !syntax.variables { while eq < c.count, c[eq] == space || c[eq] == tab { eq += 1 } }
+            if j > i, eq < c.count, c[eq] == equals, c[i] != dash {
+                emit(i..<j, PreviewStyle.key)
+                emit(j..<eq + 1, PreviewStyle.punct)
                 i = eq + 1
             }
         }
 
-        var plain = ""
-        func flush() {
-            if !plain.isEmpty { out.t(plain, PreviewStyle.plain); plain = "" }
-        }
+        // An unclosed quote or `${` is looked for to the end of the line. A
+        // line made of nothing else would cost its length squared, so after
+        // a few misses the rest of the line is left plain.
+        var misses = 0
+        let maxMisses = 32
 
+        var plainStart = i
         while i < c.count {
-            let ch = c[i]
+            let u = c[i]
 
-            if syntax.lineComments.contains(where: { startsComment($0, c, at: i, indent, syntax) }) {
-                flush()
-                out.t(String(c[i...]), PreviewStyle.comment)
+            if tokens.lineComments.contains(where: { startsComment($0, c, at: i, indent, syntax) }) {
+                emit(plainStart..<i, PreviewStyle.plain)
+                emit(i..<c.count, PreviewStyle.comment)
                 return false
             }
-            if let block = syntax.blockComment, matches(block.open, c, at: i) {
-                flush()
-                guard let close = find(block.close, in: c, from: i + block.open.count) else {
-                    out.t(String(c[i...]), PreviewStyle.comment)
+            if !tokens.blockOpen.isEmpty, matches(tokens.blockOpen, c, at: i) {
+                emit(plainStart..<i, PreviewStyle.plain)
+                guard let close = find(tokens.blockClose, in: c, from: i + tokens.blockOpen.count) else {
+                    emit(i..<c.count, PreviewStyle.comment)
                     return true
                 }
-                let end = close + block.close.count
-                out.t(String(c[i..<end]), PreviewStyle.comment)
+                let end = close + tokens.blockClose.count
+                emit(i..<end, PreviewStyle.comment)
                 i = end
+                plainStart = i
                 continue
             }
-            if syntax.quotes.contains(ch), opensString(c, at: i, syntax), let end = endOfQuoted(c, from: i) {
-                flush()
-                out.t(String(c[i..<end]), PreviewStyle.string)
-                i = end
-                continue
+            if misses < maxMisses, tokens.quotes.contains(u), opensString(c, at: i, tokens) {
+                if let end = endOfQuoted(c, from: i) {
+                    emit(plainStart..<i, PreviewStyle.plain)
+                    emit(i..<end, PreviewStyle.string)
+                    i = end
+                    plainStart = i
+                    continue
+                }
+                misses += 1
             }
-            if syntax.variables, ch == "$", let end = endOfVariable(c, from: i) {
-                flush()
-                out.t(String(c[i..<end]), PreviewStyle.tag)
-                i = end
-                continue
+            if misses < maxMisses, syntax.variables, u == dollar {
+                if let end = endOfVariable(c, from: i) {
+                    emit(plainStart..<i, PreviewStyle.plain)
+                    emit(i..<end, PreviewStyle.tag)
+                    i = end
+                    plainStart = i
+                    continue
+                }
+                if i + 1 < c.count, c[i + 1] == openBrace { misses += 1 }
             }
-            if ch.isLetter || ch.isNumber || ch == "_" {
+            if isWord(u) {
                 var j = i + 1
-                while j < c.count, c[j].isLetter || c[j].isNumber || c[j] == "_" { j += 1 }
-                let word = String(c[i..<j])
-                let boundary = i == 0 || !(c[i - 1].isLetter || c[i - 1].isNumber || "_-.".contains(c[i - 1]))
-                let after = j == c.count || c[j] != "-"              // `set-option` is not `set`
-                if boundary, after, syntax.keywords.contains(word) {
-                    flush()
-                    out.t(word, PreviewStyle.literal)
-                } else if boundary, !syntax.lineComments.isEmpty, word.allSatisfy(\.isNumber) {
-                    flush()
-                    out.t(word, PreviewStyle.number)
-                } else {
-                    plain += word
+                while j < c.count, isWord(c[j]) { j += 1 }
+                let boundary = i == 0 || !(isWord(c[i - 1]) || c[i - 1] == dash || c[i - 1] == dot)
+                let after = j == c.count || c[j] != dash              // `set-option` is not `set`
+                if boundary, after, !syntax.keywords.isEmpty,
+                   syntax.keywords.contains((line as NSString).substring(with: NSRange(location: i, length: j - i))) {
+                    emit(plainStart..<i, PreviewStyle.plain)
+                    emit(i..<j, PreviewStyle.literal)
+                    plainStart = j
+                } else if boundary, !tokens.lineComments.isEmpty, c[i..<j].allSatisfy(isDigit) {
+                    emit(plainStart..<i, PreviewStyle.plain)
+                    emit(i..<j, PreviewStyle.number)
+                    plainStart = j
                 }
                 i = j
                 continue
             }
-            plain.append(ch)
             i += 1
         }
-        flush()
+        emit(plainStart..<c.count, PreviewStyle.plain)
         return false
     }
 
     /// `#` only starts a comment at a word boundary, as in the shell, so
     /// `url#anchor` and `$#` stay what they are. `//` has to dodge `https://`.
-    private static func startsComment(_ prefix: String, _ c: [Character], at i: Int,
+    private static func startsComment(_ prefix: [Unit], _ c: [Unit], at i: Int,
                                       _ lineStart: Int, _ syntax: Syntax) -> Bool {
         guard matches(prefix, c, at: i) else { return false }
         if syntax.commentsOnlyAtLineStart { return i == lineStart }
         guard i > 0 else { return true }
         let before = c[i - 1]
-        if prefix == "//" { return before != ":" }
-        return before == " " || before == "\t" || before == ";" || before == "("
+        if prefix == slashes { return before != colon }
+        return before == space || before == tab || before == semicolon || before == openParen
     }
 
     /// A quote opens a string only where a word could start, so the
     /// apostrophe in `don't` in a comment-less `.gitignore` stays plain. Up to
     /// two of the syntax's string prefixes may come first, as in `rb"…"`.
-    private static func opensString(_ c: [Character], at i: Int, _ syntax: Syntax) -> Bool {
+    private static func opensString(_ c: [Unit], at i: Int, _ tokens: Tokens) -> Bool {
         var start = i
-        while start > 0, i - start < 2, syntax.stringPrefixes.contains(c[start - 1]) { start -= 1 }
-        return start == 0 || !(c[start - 1].isLetter || c[start - 1].isNumber)
+        while start > 0, i - start < 2, tokens.stringPrefixes.contains(c[start - 1]) { start -= 1 }
+        return start == 0 || !isAlphanumeric(c[start - 1])
     }
 
     /// Index just past the closing quote, or nil if the line never closes it —
-    /// then the quote is shown plain rather than colouring the rest red.
-    private static func endOfQuoted(_ c: [Character], from start: Int) -> Int? {
+    /// then the quote is shown plain rather than coloring the rest red.
+    private static func endOfQuoted(_ c: [Unit], from start: Int) -> Int? {
         let quote = c[start]
         var i = start + 1
         while i < c.count {
-            if quote != "'", c[i] == "\\" { i += 2; continue }
+            if quote != apostrophe, c[i] == backslash { i += 2; continue }
             if c[i] == quote { return i + 1 }
             i += 1
         }
@@ -237,25 +302,26 @@ enum PlainTextRenderer {
     }
 
     /// `$NAME`, `${NAME:-default}`, `$1`, `$?`, `$#`.
-    private static func endOfVariable(_ c: [Character], from start: Int) -> Int? {
+    private static func endOfVariable(_ c: [Unit], from start: Int) -> Int? {
         let i = start + 1
         guard i < c.count else { return nil }
-        if c[i] == "{" {
-            guard let close = c[i...].firstIndex(of: "}") else { return nil }
+        if c[i] == openBrace {
+            guard let close = c[i...].firstIndex(of: closeBrace) else { return nil }
             return close + 1
         }
-        if "?#@*!$-0123456789".contains(c[i]) { return i + 1 }
+        if specialVariables.contains(c[i]) { return i + 1 }
         var j = i
-        while j < c.count, c[j].isLetter || c[j].isNumber || c[j] == "_" { j += 1 }
+        while j < c.count, isWord(c[j]) { j += 1 }
         return j > i ? j : nil
     }
 
-    private static func matches(_ token: String, _ c: [Character], at i: Int) -> Bool {
-        let t = Array(token)
-        return i + t.count <= c.count && Array(c[i..<i + t.count]) == t
+    private static func matches(_ token: [Unit], _ c: [Unit], at i: Int) -> Bool {
+        guard i + token.count <= c.count else { return false }
+        for k in token.indices where c[i + k] != token[k] { return false }
+        return true
     }
 
-    private static func find(_ token: String, in c: [Character], from start: Int) -> Int? {
+    private static func find(_ token: [Unit], in c: [Unit], from start: Int) -> Int? {
         var i = start
         while i < c.count {
             if matches(token, c, at: i) { return i }

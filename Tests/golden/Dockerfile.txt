@@ -1,0 +1,201 @@
+[punct] Dockerfile
+[dim]   •  31 lines  •  823 bytes\n\n 1  
+[comment] # syntax=docker/dockerfile:1
+[punct] \n
+[dim]  2  
+[comment] # escape=\\
+[punct] \n
+[dim]  3  
+[key*] ARG
+[punct]  
+[key] GO_VERSION
+[punct] =
+[plain] 1.23
+[punct] \n
+[dim]  4  
+[punct] \n
+[dim]  5  
+[key*] FROM
+[punct]  
+[plain] golang:
+[tag] ${GO_VERSION}
+[plain] -alpine
+[punct]  
+[literal] AS
+[punct]  
+[plain] build
+[punct] \n
+[dim]  6  
+[key*] WORKDIR
+[punct]  
+[plain] /src
+[punct] \n
+[dim]  7  
+[comment] # a comment inside a continuation does not end it
+[punct] \n
+[dim]  8  
+[key*] RUN
+[punct]  
+[literal] --mount
+[punct] =
+[plain] type
+[punct] =
+[plain] cache
+[punct] ,
+[plain] target
+[punct] =
+[plain] /root/.cache/go-build
+[punct]  \\\n
+[dim]  9  
+[punct]     
+[plain] apk
+[punct]  
+[plain] add
+[punct]  
+[literal] --no-cache
+[punct]  
+[plain] git
+[punct]  && \\\n
+[dim] 10  
+[punct]     
+[comment] # still part of the RUN above
+[punct] \n
+[dim] 11  
+[punct]     
+[plain] go
+[punct]  
+[plain] build
+[punct]  
+[plain] -o
+[punct]  
+[plain] /out/app
+[punct]  
+[plain] ./cmd/app
+[punct] \n
+[dim] 12  
+[punct] \n
+[dim] 13  
+[key*] RUN
+[punct]  
+[tag] <<EOF
+[punct] \n
+[dim] 14  
+[string] set -eux
+[punct] \n
+[dim] 15  
+[string] echo "FROM is not an instruction here"
+[punct] \n
+[dim] 16  
+[string] EXPOSE 1234
+[punct] \n
+[dim] 17  
+[tag] EOF
+[punct] \n
+[dim] 18  
+[punct] \n
+[dim] 19  
+[key*] COPY
+[punct]  
+[tag] <<-"CONF"
+[punct]  
+[plain] /etc/app.conf
+[punct] \n
+[dim] 20  
+[string] 	listen = $PORT
+[punct] \n
+[dim] 21  
+[tag] 	CONF
+[punct] \n
+[dim] 22  
+[punct] \n
+[dim] 23  
+[key*] FROM
+[punct]  
+[plain] alpine:3.20
+[punct] \n
+[dim] 24  
+[key*] LABEL
+[punct]  
+[key] org.opencontainers.image.title
+[punct] =
+[string] "app # not a comment"
+[punct]  
+[key] version
+[punct] =
+[plain] 1.0
+[punct] \n
+[dim] 25  
+[key*] ENV
+[punct]  
+[key] PATH
+[punct] =
+[string] "/app/bin:$PATH"
+[punct]  
+[key] MODE
+[punct] =
+[plain] production
+[punct] \n
+[dim] 26  
+[key*] COPY
+[punct]  
+[literal] --from
+[punct] =
+[plain] build
+[punct]  
+[plain] /out/app
+[punct]  
+[plain] /app/bin/app
+[punct] \n
+[dim] 27  
+[key*] EXPOSE
+[punct]  
+[number] 8080/tcp
+[punct]  
+[number] 9090
+[punct] \n
+[dim] 28  
+[key*] HEALTHCHECK
+[punct]  
+[literal] --interval
+[punct] =
+[plain] 30s
+[punct]  
+[literal] --retries
+[punct] =
+[number] 3
+[punct]  
+[key] CMD
+[punct]  
+[plain] wget
+[punct]  
+[plain] -qO-
+[punct]  
+[plain] http://localhost:8080/health
+[punct]  || 
+[plain] exit
+[punct]  
+[number] 1
+[punct] \n
+[dim] 29  
+[key*] ONBUILD
+[punct]  
+[key*] RUN
+[punct]  
+[plain] echo
+[punct]  
+[string] "child image"
+[punct] \n
+[dim] 30  
+[key*] USER
+[punct]  
+[number] 65534
+[punct] \n
+[dim] 31  
+[key*] ENTRYPOINT
+[punct]  [
+[string] "/app/bin/app"
+[punct] , 
+[string] "--mode"
+[punct] , 
+[string] "${MODE}"
+[punct] ]\n
