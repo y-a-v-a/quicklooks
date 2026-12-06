@@ -847,6 +847,28 @@ let listBlocks = render(.markdown, fixture("listblocks.md",
 expectRendered("Markdown list items that start with a heading or a code block keep their marker", listBlocks,
                contains: ["1.\tFirst\n", "\tmore\n", "2.\tSecond\n", "3.\t\ncode\n", "\tafter\n", "4.\tplain\n"],
                lacks: ["1.\tmore", "3.\tafter"])
+let linksFile = fixture("links.md", "[guide](docs/guide.md) [site](https://example.com/a)\n\n> # Quoted\n>\n> text\n")
+if let shown = try? MarkdownRenderer.render(url: linksFile) {
+    let whole = shown.string as NSString
+    func attribute(_ key: NSAttributedString.Key, of word: String) -> Any? {
+        let range = whole.range(of: word)
+        return range.location == NSNotFound ? nil : shown.attribute(key, at: range.location, effectiveRange: nil)
+    }
+    func blocks(of word: String) -> [NSTextBlock] {
+        (attribute(.paragraphStyle, of: word) as? NSParagraphStyle)?.textBlocks ?? []
+    }
+    let sibling = linksFile.deletingLastPathComponent().appendingPathComponent("docs/guide.md")
+    expect("Markdown relative link points next to the previewed file",
+           (attribute(.link, of: "guide") as? URL)?.standardizedFileURL.path == sibling.standardizedFileURL.path,
+           String(describing: attribute(.link, of: "guide")))
+    expect("Markdown absolute link is kept",
+           (attribute(.link, of: "site") as? URL)?.absoluteString == "https://example.com/a")
+    expect("Markdown heading in a quote sits in the quote's block",
+           blocks(of: "Quoted").first != nil && blocks(of: "Quoted").first === blocks(of: "text").first,
+           "\(blocks(of: "Quoted").count) blocks")
+} else {
+    expect("Markdown with links renders", false)
+}
 expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
 
 let htmlCell = String(repeating: "<p>text</p>", count: 600)

@@ -18,7 +18,7 @@ enum MarkdownRenderer {
         let parsed = try AttributedString(markdown: markdown, options: .init(
             allowsExtendedAttributes: true,
             interpretedSyntax: .full,
-            failurePolicy: .returnPartiallyParsedIfPossible))
+            failurePolicy: .returnPartiallyParsedIfPossible), baseURL: url)
 
         let out = text.header(url)
         if let frontMatter {
@@ -108,7 +108,7 @@ private struct BlockWriter {
             let rule: [NSTextBlock] = level <= 2 ? [MarkdownBlock(.dottedRule, marginBelow: 18)] : []
             let style = MarkdownStyle.paragraph(indent: item == nil ? 0 : indent, hanging: item == nil ? 0 : hanging,
                                                 before: level <= 2 ? 14 : 8, after: level <= 2 ? 8 : 10,
-                                                blocks: rule)
+                                                blocks: blocks + rule)
             if item != nil { out.append(bullet((marker ?? "") + "\t", style: style)) }
             out.append(inline(text, font: MarkdownStyle.heading(level), paragraph: style, color: color))
         case .codeBlock(let language):
