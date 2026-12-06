@@ -807,6 +807,19 @@ expectRendered("Markdown with a byte order mark and CRLF line ends",
 expectRendered("Markdown source with one long line",
                render(.markdownSource, fixture("long.md", String(repeating: "word ", count: 40_000) + "\n")),
                contains: ["more characters"], within: 2)
+for (name, opener) in [("brackets", "[ "), ("link starts without an end", "[a]( "), ("tags", "<a "),
+                       ("backticks of growing length", "x"), ("emphasis", "**a b"), ("images", "![")] {
+    let line = opener == "x"
+        ? (1...250).map { String(repeating: "`", count: $0) + "a " }.joined()
+        : String(repeating: opener, count: 30_000)
+    expectRendered("Markdown source with a line of unmatched \(name)",
+                   render(.markdownSource, fixture("unmatched.md", line + "\n")),
+                   contains: ["more characters"], within: 2)
+}
+let fences = render(.markdownSource, fixture("fences.md", "```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
+expectRendered("Markdown source keeps a fence header as written", fences,
+               contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
+expectRun("Markdown source, language of a fence with trailing blanks", fences, "[tag] swift")
 expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
 
 let htmlCell = String(repeating: "<p>text</p>", count: 600)

@@ -70,8 +70,11 @@ private struct LineWriter {
                 let language = tag.split(separator: " ").first.map(String.init)
                 fence = (marker, run, MarkdownCode.syntax(for: language))
                 inBlockComment = false
-                out.t(String(line.prefix(line.count - tag.count)), PreviewStyle.punct)
+                var end = c.count
+                while end > 0, c[end - 1].unicodeScalars.allSatisfy(CharacterSet.whitespaces.contains) { end -= 1 }
+                out.t(String(c[..<(end - tag.count)]), PreviewStyle.punct)
                 out.t(tag, PreviewStyle.tag)
+                out.t(String(c[end...]), PreviewStyle.punct)
                 return
             }
         }
@@ -110,6 +113,10 @@ private struct LineWriter {
         var i = start
         var plain = ""
         func flush() { if !plain.isEmpty { out.t(plain, PreviewStyle.plain); plain = "" } }
+        // What was looked for and not found in the rest of the line. It is
+        // not further on either, so no later position searches for it again:
+        // a line of unmatched `[` would otherwise take quadratic time.
+        var missing: Set<String> = []
 
         while i < c.count {
             if inHTMLComment {
@@ -127,15 +134,18 @@ private struct LineWriter {
             if Self.matches("<!--", c, at: i) { flush(); inHTMLComment = true; continue }
             if ch == "`" {                                          // `code`, ``co`de``
                 let run = c[i...].prefix { $0 == "`" }.count
-                if let close = Self.find(String(repeating: "`", count: run), in: c, from: i + run) {
+                if let close = Self.find(String(repeating: "`", count: run), in: c, from: i + run, &missing) {
                     flush()
                     out.t(String(c[i..<close + run]), PreviewStyle.string)
                     i = close + run
                     continue
                 }
+                plain += String(c[i..<i + run])
+                i += run
+                continue
             }
             if ch == "[" || (ch == "!" && i + 1 < c.count && c[i + 1] == "["),
-               let link = Self.link(c, at: i) {                     // [text](url), ![alt](src)
+               let link = Self.link(c, at: i, &missing) {           // [text](url), ![alt](src)
                 flush()
                 out.t(String(c[i..<link.textStart]), PreviewStyle.punct)
                 out.t(String(c[link.textStart..<link.textEnd]), PreviewStyle.tag)
@@ -145,14 +155,14 @@ private struct LineWriter {
                 i = link.end
                 continue
             }
-            if ch == "<", let close = c[i...].firstIndex(of: ">"),
-               i + 1 < c.count, c[i + 1].isLetter || c[i + 1] == "/" {  // <tag>, <https://…>
+            if ch == "<", i + 1 < c.count, c[i + 1].isLetter || c[i + 1] == "/",
+               let close = Self.find(">", in: c, from: i + 1, &missing) {  // <tag>, <https://…>
                 flush()
                 out.t(String(c[i...close]), PreviewStyle.dim)
                 i = close + 1
                 continue
             }
-            if let span = Self.emphasis(c, at: i) {                 // **bold**, *it*, ~~gone~~
+            if let span = Self.emphasis(c, at: i, &missing) {       // **bold**, *it*, ~~gone~~
                 flush()
                 out.t(String(c[i..<i + span.marker]), PreviewStyle.punct)
                 let inner = String(c[(i + span.marker)..<span.close])
@@ -200,16 +210,22 @@ private struct LineWriter {
         return j
     }
 
-    private static func link(_ c: [Character], at i: Int) -> (textStart: Int, textEnd: Int, end: Int)? {
+    private static func link(_ c: [Character], at i: Int,
+                             _ missing: inout Set<String>) -> (textStart: Int, textEnd: Int, end: Int)? {
         let textStart = c[i] == "!" ? i + 2 : i + 1
-        guard let textEnd = find("](", in: c, from: textStart),
-              let close = c[(textEnd + 2)...].firstIndex(of: ")") else { return nil }
+        guard let textEnd = find("](", in: c, from: textStart, &missing) else { return nil }
+        // A later link starts at this `](` or after it, and finds no `)` there either.
+        guard let close = find(")", in: c, from: textEnd + 2, &missing) else {
+            missing.insert("](")
+            return nil
+        }
         return (textStart, textEnd, close + 1)
     }
 
     /// `***x***`, `**x**`, `*x*` (or with `_`) and `~~x~~`, closed on the same line.
     /// An underscore inside a word (`snake_case`) is not emphasis.
-    private static func emphasis(_ c: [Character], at i: Int) -> (marker: Int, close: Int)? {
+    private static func emphasis(_ c: [Character], at i: Int,
+                                 _ missing: inout Set<String>) -> (marker: Int, close: Int)? {
         let ch = c[i]
         guard "*_~".contains(ch) else { return nil }
         if ch == "_", i > 0, c[i - 1].isLetter || c[i - 1].isNumber { return nil }
@@ -217,7 +233,7 @@ private struct LineWriter {
         if ch == "~", run < 2 { return nil }
         let open = i + run
         guard open < c.count, c[open] != " ",
-              let close = find(String(repeating: ch, count: run), in: c, from: open + 1),
+              let close = find(String(repeating: ch, count: run), in: c, from: open + 1, &missing),
               c[close - 1] != " " else { return nil }
         return (run, close)
     }
@@ -243,11 +259,24 @@ private struct LineWriter {
     }
 
     private static func find(_ token: String, in c: [Character], from start: Int) -> Int? {
+        let t = Array(token)
+        guard let first = t.first, c.count >= t.count else { return nil }
         var i = start
-        while i < c.count {
-            if matches(token, c, at: i) { return i }
+        while i <= c.count - t.count {
+            if c[i] == first, t.indices.allSatisfy({ c[i + $0] == t[$0] }) { return i }
             i += 1
         }
         return nil
+    }
+
+    /// `find`, remembering in `missing` a token the rest of the line lacks.
+    private static func find(_ token: String, in c: [Character], from start: Int,
+                             _ missing: inout Set<String>) -> Int? {
+        if missing.contains(token) { return nil }
+        guard let found = find(token, in: c, from: start) else {
+            missing.insert(token)
+            return nil
+        }
+        return found
     }
 }
