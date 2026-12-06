@@ -10,13 +10,24 @@ enum ConfigRenderer {
         try startsWithTag(url) ? XMLRenderer.render(url: url) : INIRenderer.render(url: url)
     }
 
+    /// Looks at UTF-16 code units, not at a decoded string: the prefix read
+    /// here may end in the middle of a character, which fails to decode.
     private static func startsWithTag(_ url: URL) throws -> Bool {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
-        let head = try handle.read(upToCount: 512) ?? Data()
-        let isUTF16 = head.starts(with: [0xFF, 0xFE]) || head.starts(with: [0xFE, 0xFF])
-        let text = isUTF16 ? (String(data: head, encoding: .utf16) ?? "") : String(decoding: head, as: UTF8.self)
-        let first = text.first { !$0.isWhitespace && $0 != "\u{FEFF}" }
-        return first == "<"
+        let head = [UInt8](try handle.read(upToCount: 512) ?? Data())
+
+        let units: [UInt16]
+        if head.starts(with: [0xFF, 0xFE]) {
+            units = stride(from: 0, to: head.count - 1, by: 2).map { UInt16(head[$0]) | UInt16(head[$0 + 1]) << 8 }
+        } else if head.starts(with: [0xFE, 0xFF]) {
+            units = stride(from: 0, to: head.count - 1, by: 2).map { UInt16(head[$0]) << 8 | UInt16(head[$0 + 1]) }
+        } else {
+            units = Array(String(decoding: head, as: UTF8.self).utf16)
+        }
+        let first = units.first { unit in
+            unit != 0xFEFF && !(Unicode.Scalar(unit)?.properties.isWhitespace ?? false)
+        }
+        return first == UInt16(UInt8(ascii: "<"))
     }
 }

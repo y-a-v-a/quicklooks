@@ -728,6 +728,13 @@ expectRun("XML .config with a UTF-8 byte order mark",
 expectRun("XML .config in UTF-16",
           render(.ini, fixture("utf16.config", [0xFF, 0xFE] + webConfig.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })),
           "[tag] configuration")
+let splitSurrogate = "<!-- " + String(repeating: "x", count: 249) + "\u{1F600} -->\n" + webConfig
+expectRun("XML .config in UTF-16 with a character split at the sniffed prefix",
+          render(.ini, fixture("split.config", [0xFF, 0xFE] + splitSurrogate.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })),
+          "[tag] configuration")
+expectRun("XML .config in big-endian UTF-16",
+          render(.ini, fixture("utf16be.config", [0xFE, 0xFF] + webConfig.utf16.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xFF)] })),
+          "[tag] configuration")
 expectRun("INI .config", render(.ini, fixture("app.config", "[section]\nkey = <value>\n")), "[tag*] section")
 expectRun("YAML with CRLF line ends", crlfYAML, "[key] parent")
 expectRun("YAML with CRLF line ends", crlfYAML, "[literal] true")
