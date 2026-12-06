@@ -1,0 +1,109 @@
+[punct] sample.config
+[dim]   •  15 lines  •  542 bytes\n\n 1  
+[punct] <?
+[tag] xml
+[punct]  
+[key] version
+[punct] =
+[string] "1.0"
+[punct]  
+[key] encoding
+[punct] =
+[string] "utf-8"
+[punct] ?>\n
+[dim]  2  
+[comment] <!-- A .NET web.config: XML, although macOS types .config as TOML.
+[punct] \n
+[dim]  3  
+[comment]      Lines like key = value below must not be read as INI. -->
+[punct] \n
+[dim]  4  
+[punct] <
+[tag] configuration
+[punct] >\n
+[dim]  5  
+[plain]   
+[punct] <
+[tag] connectionStrings
+[punct] >\n
+[dim]  6  
+[plain]     
+[punct] <
+[tag] add
+[punct]  
+[key] name
+[punct] =
+[string] "Main"
+[punct]  
+[key] connectionString
+[punct] =
+[string] "Server=.;Database=Shop;Trusted_Connection=True"
+[punct]  />\n
+[dim]  7  
+[plain]   
+[punct] </
+[tag] connectionStrings
+[punct] >\n
+[dim]  8  
+[plain]   
+[punct] <
+[tag] appSettings
+[punct] >\n
+[dim]  9  
+[plain]     
+[punct] <
+[tag] add
+[punct]  
+[key] key
+[punct] =
+[string] "Environment"
+[punct]  
+[key] value
+[punct] =
+[string] "Production"
+[punct]  />\n
+[dim] 10  
+[plain]     
+[punct] <
+[tag] add
+[punct]  
+[key] key
+[punct] =
+[string] "Retries"
+[punct]  
+[key] value
+[punct] =
+[string] "3"
+[punct]  />\n
+[dim] 11  
+[plain]   
+[punct] </
+[tag] appSettings
+[punct] >\n
+[dim] 12  
+[plain]   
+[punct] <
+[tag] system.web
+[punct] >\n
+[dim] 13  
+[plain]     
+[punct] <
+[tag] compilation
+[punct]  
+[key] debug
+[punct] =
+[string] "false"
+[punct]  
+[key] targetFramework
+[punct] =
+[string] "4.8"
+[punct]  />\n
+[dim] 14  
+[plain]   
+[punct] </
+[tag] system.web
+[punct] >\n
+[dim] 15  
+[punct] </
+[tag] configuration
+[punct] >\n
