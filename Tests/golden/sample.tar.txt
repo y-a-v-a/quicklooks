@@ -1,0 +1,11 @@
+[punct] sample.tar
+[dim]   •  6 KB  •  tar archive  •  2 files  •  982 bytes unpacked\n\n
+[punct*] ENTRIES\n
+[number]    451 bytes
+[punct]   2026-09-06 19:36  
+[plain] sample.json
+[punct] \n
+[number]    531 bytes
+[punct]   2026-09-06 19:36  
+[plain] sample.toml
+[punct] \n

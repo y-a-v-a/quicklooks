@@ -1,0 +1,45 @@
+[punct] sample.http
+[dim]   •  12 lines  •  278 bytes\n\n 1  
+[comment] ### Get a product
+[punct] \n
+[dim]  2  
+[comment] # comment
+[punct] \n
+[dim]  3  
+[plain] GET https://api.example.com/products/
+[number] 42
+[plain] ?lang=en
+[punct] \n
+[dim]  4  
+[plain] Accept: application/json
+[punct] \n
+[dim]  5  
+[plain] Authorization: Bearer {{token}}
+[punct] \n
+[dim]  6  
+[punct] \n
+[dim]  7  
+[comment] ### Create one
+[punct] \n
+[dim]  8  
+[comment] // also a comment
+[punct] \n
+[dim]  9  
+[plain] POST https://api.example.com/products
+[punct] \n
+[dim] 10  
+[plain] Content-Type: application/json
+[punct] \n
+[dim] 11  
+[punct] \n
+[dim] 12  
+[plain] { 
+[string] "name"
+[plain] : 
+[string] "Raw denim"
+[plain] , 
+[string] "price"
+[plain] : 
+[number] 129
+[plain] .95 }
+[punct] \n

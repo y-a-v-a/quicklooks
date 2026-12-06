@@ -1,0 +1,54 @@
+[punct] sample.json5
+[dim]   •  10 lines  •  225 bytes  •  JSON5\n\n 1  
+[comment] // JSON5: unquoted keys, single quotes, hex, trailing commas.
+[punct] \n
+[dim]  2  
+[punct] {\n
+[dim]  3  
+[punct]   
+[key] unquoted
+[punct] : 
+[string] 'single-quoted string'
+[punct] ,\n
+[dim]  4  
+[punct]   
+[key] hex
+[punct] : 
+[number] 0xDEADbeef
+[punct] ,\n
+[dim]  5  
+[punct]   
+[key] leadingDot
+[punct] : 
+[number] .5
+[punct] ,\n
+[dim]  6  
+[punct]   
+[key] positive
+[punct] : 
+[number] +1
+[punct] ,\n
+[dim]  7  
+[punct]   
+[key] notANumber
+[punct] : 
+[literal] NaN
+[punct] ,\n
+[dim]  8  
+[punct]   
+[key] infinite
+[punct] : 
+[literal] -Infinity
+[punct] ,\n
+[dim]  9  
+[punct]   
+[key] "quoted key"
+[punct] : [
+[number] 1
+[punct] , 
+[number] 2
+[punct] , 
+[number] 3
+[punct] ,],\n
+[dim] 10  
+[punct] }\n

@@ -1,0 +1,165 @@
+[punct] sample-openstep.plist
+[dim]   •  24 lines  •  200 bytes  •  OpenStep, shown as XML\n\n 1  
+[punct] <?
+[tag] xml
+[punct]  
+[plain] version
+[punct] =
+[string] "1.0"
+[punct]  
+[plain] encoding
+[punct] =
+[string] "UTF-8"
+[punct] ?>\n
+[dim]  2  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+[punct] \n
+[dim]  3  
+[punct] <
+[tag] plist
+[punct]  
+[plain] version
+[punct] =
+[string] "1.0"
+[punct] >\n
+[dim]  4  
+[punct] <
+[tag] dict
+[punct] >\n
+[dim]  5  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Count
+[punct] </
+[tag] key
+[punct] >\n
+[dim]  6  
+[plain] 	
+[punct] <
+[tag] string
+[punct] >
+[string] 3
+[punct] </
+[tag] string
+[punct] >\n
+[dim]  7  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Name
+[punct] </
+[tag] key
+[punct] >\n
+[dim]  8  
+[plain] 	
+[punct] <
+[tag] string
+[punct] >
+[string] OpenStep sample
+[punct] </
+[tag] string
+[punct] >\n
+[dim]  9  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Nested
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 10  
+[plain] 	
+[punct] <
+[tag] dict
+[punct] >\n
+[dim] 11  
+[plain] 		
+[punct] <
+[tag] key
+[punct] >
+[key] Blob
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 12  
+[plain] 		
+[punct] <
+[tag] data
+[punct] >\n
+[dim] 13  		D713iA==
+[punct] \n
+[dim] 14  		
+[punct] </
+[tag] data
+[punct] >\n
+[dim] 15  
+[plain] 		
+[punct] <
+[tag] key
+[punct] >
+[key] Enabled
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 16  
+[plain] 		
+[punct] <
+[tag] string
+[punct] >
+[string] YES
+[punct] </
+[tag] string
+[punct] >\n
+[dim] 17  
+[plain] 	
+[punct] </
+[tag] dict
+[punct] >\n
+[dim] 18  
+[plain] 	
+[punct] <
+[tag] key
+[punct] >
+[key] Tags
+[punct] </
+[tag] key
+[punct] >\n
+[dim] 19  
+[plain] 	
+[punct] <
+[tag] array
+[punct] >\n
+[dim] 20  
+[plain] 		
+[punct] <
+[tag] string
+[punct] >
+[string] alpha
+[punct] </
+[tag] string
+[punct] >\n
+[dim] 21  
+[plain] 		
+[punct] <
+[tag] string
+[punct] >
+[string] beta gamma
+[punct] </
+[tag] string
+[punct] >\n
+[dim] 22  
+[plain] 	
+[punct] </
+[tag] array
+[punct] >\n
+[dim] 23  
+[punct] </
+[tag] dict
+[punct] >\n
+[dim] 24  
+[punct] </
+[tag] plist
+[punct] >\n

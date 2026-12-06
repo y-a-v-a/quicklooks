@@ -11,9 +11,9 @@ enum DockerfileRenderer {
 
     struct NotADockerfile: Error {}
 
-    /// The appex also claims `public.data`, because a bare `Dockerfile` has no
-    /// extension to hang a type on. That routes every extensionless file here,
-    /// so the name decides whether this is ours:
+    /// A bare `Dockerfile` has no extension to hang a type on, so it reaches
+    /// this renderer through `DotfileRenderer`, which asks here whether the
+    /// name is one of ours:
     /// `Dockerfile`, `.Dockerfile`, `Dockerfile.prod`, `app.Dockerfile`.
     static func handles(_ url: URL) -> Bool {
         let name = url.lastPathComponent.lowercased()
@@ -33,25 +33,7 @@ enum DockerfileRenderer {
     static func render(url: URL, maxBytes: Int = 4 << 20, maxLines: Int = 5000) throws -> NSAttributedString {
         guard handles(url) else { throw NotADockerfile() }
 
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-
-        let totalBytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
-        let data = try handle.read(upToCount: maxBytes) ?? Data()
-        var truncated = (totalBytes ?? 0) > data.count
-
-        var text = String(decoding: data, as: UTF8.self)
-        if truncated, let cut = text.lastIndex(of: "\n") { text = String(text[..<cut]) }
-
-        var lines = text.components(separatedBy: "\n")
-        if lines.last == "" { lines.removeLast() }
-        if lines.count > maxLines {
-            lines = Array(lines.prefix(maxLines))
-            truncated = true
-        }
-
-        let body = NSMutableAttributedString()
-        let gutter = String(max(lines.count, 1)).count
+        let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
 
         var escape: Character = "\\"         // `# escape=`` ` switches it, for Windows paths
         var inDirectives = true              // parser directives only count before anything else
@@ -60,9 +42,8 @@ enum DockerfileRenderer {
         var heredocs: [(tag: String, stripTabs: Bool)] = []
         var inHeredoc = false
 
-        for (offset, line) in lines.enumerated() {
-            body.t(String(format: "%\(gutter)d  ", offset + 1), PreviewStyle.dim)
-            let c = Array(line.hasSuffix("\r") ? String(line.dropLast()) : line)
+        return source.document(url) { _, line, body in
+            let c = Array(line)
 
             if inHeredoc, let open = heredocs.first {
                 let candidate = open.stripTabs ? String(c.drop { $0 == "\t" }) : String(c)
@@ -73,18 +54,14 @@ enum DockerfileRenderer {
                 } else {
                     body.t(String(c), PreviewStyle.string)
                 }
-                body.t("\n", PreviewStyle.punct)
-                continue
+                return
             }
 
             let indent = c.prefix { $0 == " " || $0 == "\t" }.count
             body.t(String(c[0..<indent]), PreviewStyle.punct)
             var i = indent
 
-            if i == c.count {
-                body.t("\n", PreviewStyle.punct)
-                continue
-            }
+            if i == c.count { return }
 
             // Comment lines are stripped before continuations are joined, so
             // one in the middle of a RUN leaves `continuing` as it was.
@@ -94,8 +71,7 @@ enum DockerfileRenderer {
                     escape = value.first!
                 }
                 body.t(comment, PreviewStyle.comment)
-                body.t("\n", PreviewStyle.punct)
-                continue
+                return
             }
             inDirectives = false
 
@@ -124,23 +100,8 @@ enum DockerfileRenderer {
 
             heredocs += scanArguments(c, from: i, to: end, instruction, into: body)
             body.t(String(c[end...]), PreviewStyle.punct)
-            body.t("\n", PreviewStyle.punct)
             if !continuing, !heredocs.isEmpty { inHeredoc = true }
         }
-
-        let header = NSMutableAttributedString()
-        header.t(url.lastPathComponent, PreviewStyle.punct)
-        header.t("  \u{2022}  \(lines.count) line\(lines.count == 1 ? "" : "s")", PreviewStyle.dim)
-        if let totalBytes {
-            header.t("  \u{2022}  \(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file))", PreviewStyle.dim)
-        }
-        header.t(truncated ? "  \u{2022}  truncated\n\n" : "\n\n", PreviewStyle.dim)
-
-        header.append(body)
-        if truncated {
-            header.t("\n\u{2026} remainder not shown\n", PreviewStyle.dim)
-        }
-        return header
     }
 
     /// `# escape=`` ` → "`". Directive names are case-insensitive.

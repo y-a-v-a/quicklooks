@@ -1,0 +1,192 @@
+[punct] sample.impex
+[dim]   •  23 lines  •  914 bytes  •  4 headers\n\n 1  
+[comment] # ImpEx sample: macros, an aligned block, a block too wide to align,
+[punct] \n
+[dim]  2  
+[comment] # a quoted value spanning lines, a continuation and code execution.
+[punct] \n
+[dim]  3  
+[key*] $productCatalog
+[punct] =
+[plain] gstarProductCatalog
+[punct] \n
+[dim]  4  
+[key*] $catalogVersion
+[punct] =
+[plain] catalogversion(catalog(id[default=
+[tag] $productCatalog
+[plain] ]),version[default='Staged'])[unique=true]
+[punct] \n
+[dim]  5  
+[key*] $lang
+[punct] =
+[plain] en
+[punct] \n
+[dim]  6  
+[punct] \n
+[dim]  7  
+[literal*] INSERT_UPDATE
+[punct]  
+[tag*] Unit
+[punct*] ;
+[key] unitType
+[punct] [
+[literal] unique
+[punct] =
+[literal] true
+[punct] ]
+[punct*] ;
+[key] code
+[punct] [
+[literal] unique
+[punct] =
+[literal] true
+[punct] ]
+[punct*] ;
+[key] name
+[punct] [
+[literal] lang
+[punct] =
+[tag] $lang
+[punct] ]
+[punct*] ;
+[key] conversion
+[punct] \n
+[dim]  8  
+[punct]                   
+[punct*] ;
+[plain] pieces
+[punct]                
+[punct*] ;
+[plain] pieces
+[punct]            
+[punct*] ;
+[plain] pieces
+[punct]           
+[punct*] ;
+[number] 1
+[punct] \n
+[dim]  9  
+[punct]                   
+[punct*] ;
+[plain] pieces
+[punct]                
+[punct*] ;
+[plain] pack
+[punct]              
+[punct*] ;
+[plain] pack of 6
+[punct]        
+[punct*] ;
+[number] 6
+[punct] \n
+[dim] 10  
+[punct] \n
+[dim] 11  
+[literal*] INSERT_UPDATE
+[punct]  
+[tag*] Product
+[punct*] ;
+[key] code
+[punct] [
+[literal] unique
+[punct] =
+[literal] true
+[punct] ]
+[punct*] ;
+[tag] $catalogVersion
+[punct*] ;
+[key] name
+[punct] [
+[literal] lang
+[punct] =
+[tag] $lang
+[punct] ]
+[punct*] ;
+[key] description
+[punct] [
+[literal] lang
+[punct] =
+[tag] $lang
+[punct] ]
+[punct*] ;
+[key] approvalStatus
+[punct] (
+[key] code
+[punct] )\n
+[dim] 12  
+[punct*] ;
+[number] 1000001
+[punct*] ;;
+[plain] Raw denim jeans
+[punct*] ;
+[string] "A long description with a ; semicolon inside quotes, and ""escaped"" quotes"
+[punct*] ;
+[plain] approved
+[punct] \n
+[dim] 13  
+[punct*] ;
+[number] 1000002
+[punct*] ;;
+[plain] Chino
+[punct*] ;
+[string] "Starts here
+[punct] \n
+[dim] 14  
+[string] and ends on the next line"
+[punct*] ;
+[plain] check
+[punct] \n
+[dim] 15  
+[punct] \n
+[dim] 16  
+[literal*] UPDATE
+[punct]  
+[tag*] Product
+[punct*] ;
+[key] code
+[punct] [
+[literal] unique
+[punct] =
+[literal] true
+[punct] ]
+[punct*] ;
+[tag] $catalogVersion
+[punct*] ;
+[key] ean
+[punct] \n
+[dim] 17  
+[punct*] ;
+[number] 1000001
+[punct*] ;;
+[plain] 871234567890\\
+[punct] \n
+[dim] 18  
+[plain] 1
+[punct] \n
+[dim] 19  
+[punct] \n
+[dim] 20  
+[literal*] #%
+[plain]  impex.enableCodeExecution(true);
+[punct] \n
+[dim] 21  
+[literal*] "#%
+[plain] groovy% println 'hello from groovy'"
+[punct] \n
+[dim] 22  
+[literal*] REMOVE
+[punct]  
+[tag*] Unit
+[punct*] ;
+[key] code
+[punct] [
+[literal] unique
+[punct] =
+[literal] true
+[punct] ]\n
+[dim] 23  
+[punct]            
+[punct*] ;
+[plain] pack
+[punct] \n

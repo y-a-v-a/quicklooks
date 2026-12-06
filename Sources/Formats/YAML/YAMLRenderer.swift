@@ -11,30 +11,10 @@ enum YAMLRenderer {
 
     /// Reads at most `maxBytes` and renders at most `maxLines` lines.
     static func render(url: URL, maxBytes: Int = 4 << 20, maxLines: Int = 5000) throws -> NSAttributedString {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-
-        let totalBytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
-        let data = try handle.read(upToCount: maxBytes) ?? Data()
-        var truncated = (totalBytes ?? 0) > data.count
-
-        var text = String(decoding: data, as: UTF8.self)
-        if truncated, let cut = text.lastIndex(of: "\n") { text = String(text[..<cut]) }
-
-        var lines = text.components(separatedBy: "\n")
-        if lines.last == "" { lines.removeLast() }          // trailing newline
-        if lines.count > maxLines {
-            lines = Array(lines.prefix(maxLines))
-            truncated = true
-        }
-
-        let body = NSMutableAttributedString()
-        let gutter = String(max(lines.count, 1)).count
+        let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
         var blockIndent: Int?
 
-        for (offset, line) in lines.enumerated() {
-            body.t(String(format: "%\(gutter)d  ", offset + 1), PreviewStyle.dim)
-
+        return source.document(url) { _, line, body in
             let c = Array(line)
             let indent = c.prefix { $0 == " " || $0 == "\t" }.count
 
@@ -43,8 +23,7 @@ enum YAMLRenderer {
             if let open = blockIndent {
                 if indent == c.count || indent > open {
                     body.t(line, PreviewStyle.string)
-                    body.t("\n", PreviewStyle.punct)
-                    continue
+                    return
                 }
                 blockIndent = nil
             }
@@ -54,13 +33,11 @@ enum YAMLRenderer {
 
             if i < c.count, c[i] == "#" {
                 body.t(String(c[i...]), PreviewStyle.comment)
-                body.t("\n", PreviewStyle.punct)
-                continue
+                return
             }
             if i < c.count, c[i] == "%" {                    // %YAML, %TAG
                 body.t(String(c[i...]), PreviewStyle.tag)
-                body.t("\n", PreviewStyle.punct)
-                continue
+                return
             }
             if c.count - i >= 3, String(c[i..<i + 3]) == "---" || String(c[i..<i + 3]) == "..." {
                 body.t(String(c[i..<i + 3]), PreviewStyle.literal)
@@ -84,22 +61,7 @@ enum YAMLRenderer {
             }
 
             if scanValue(c, from: i, into: body) { blockIndent = indent }
-            body.t("\n", PreviewStyle.punct)
         }
-
-        let header = NSMutableAttributedString()
-        header.t(url.lastPathComponent, PreviewStyle.punct)
-        header.t("  \u{2022}  \(lines.count) line\(lines.count == 1 ? "" : "s")", PreviewStyle.dim)
-        if let totalBytes {
-            header.t("  \u{2022}  \(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file))", PreviewStyle.dim)
-        }
-        header.t(truncated ? "  \u{2022}  truncated\n\n" : "\n\n", PreviewStyle.dim)
-
-        header.append(body)
-        if truncated {
-            header.t("\n\u{2026} remainder not shown\n", PreviewStyle.dim)
-        }
-        return header
     }
 
     /// Index of the `:` that separates a key from its value, or nil if this

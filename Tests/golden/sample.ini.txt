@@ -1,0 +1,112 @@
+[punct] sample.ini
+[dim]   •  21 lines  •  385 bytes\n\n 1  
+[comment] ; php.ini style comment
+[punct] \n
+[dim]  2  
+[comment] # hash comment too
+[punct] \n
+[dim]  3  
+[punct] \n
+[dim]  4  
+[punct*] [
+[tag*] PHP
+[punct*] ]
+[punct] \n
+[dim]  5  
+[key] engine 
+[punct] = 
+[literal] On
+[punct] \n
+[dim]  6  
+[key] short_open_tag 
+[punct] = 
+[literal] Off
+[punct] \n
+[dim]  7  
+[key] precision 
+[punct] = 
+[number] 14
+[punct] \n
+[dim]  8  
+[key] memory_limit 
+[punct] = 
+[string] 128M
+[punct] \n
+[dim]  9  
+[key] error_reporting 
+[punct] = 
+[string] E_ALL
+[punct]  
+[string] &
+[punct]  
+[string] ~E_DEPRECATED
+[punct] \n
+[dim] 10  
+[key] path 
+[punct] = 
+[string] C:\\Users\\vincent
+[punct]  
+[string] ;
+[punct]  
+[string] not
+[punct]  
+[string] a
+[punct]  
+[string] comment
+[punct]  
+[string] in
+[punct]  
+[string] INI
+[punct] \n
+[dim] 11  
+[key] url 
+[punct] = 
+[string] http://example.com:8080/a
+[punct] \n
+[dim] 12  
+[key] quoted 
+[punct] = 
+[string] "value # still not a comment"
+[punct] \n
+[dim] 13  
+[key] empty 
+[punct] =\n
+[dim] 14  
+[key] colon_style
+[punct] : 
+[string] also
+[punct]  
+[string] a
+[punct]  
+[string] key
+[punct] \n
+[dim] 15  
+[string] bare_flag_line
+[punct] \n
+[dim] 16  
+[punct] \n
+[dim] 17  
+[punct*] [
+[tag*] Database
+[punct*] ]
+[punct] \n
+[dim] 18  
+[key] host
+[punct] =
+[string] localhost
+[punct] \n
+[dim] 19  
+[key] port
+[punct] =
+[number] 5432
+[punct] \n
+[dim] 20  
+[key] enabled
+[punct] =
+[literal] true
+[punct] \n
+[dim] 21  
+[key] timeout
+[punct] =
+[number] 1.5
+[punct] \n

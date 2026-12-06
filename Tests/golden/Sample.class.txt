@@ -1,0 +1,68 @@
+[punct] Sample.class
+[dim]   •  2 KB  •  Java 17 (major 61)  •  from Sample.java\n\n
+[literal] public final 
+[literal*] class 
+[key*] com.example.Sample
+[literal]  extends 
+[tag] java.util.AbstractList
+[literal]  implements 
+[tag] java.lang.Comparable, java.io.Serializable
+[punct]  {\n    
+[literal] public static final 
+[tag] int
+[key]  LIMIT
+[punct] ;\n    
+[literal] private transient volatile 
+[tag] java.util.Map
+[key]  cache
+[punct] ;\n    
+[literal] protected 
+[tag] long[][]
+[key]  grid
+[punct] ;\n\n    
+[literal] public 
+[key] Sample
+[punct] ();\n    
+[key] Sample
+[punct] (
+[tag] String
+[punct] , 
+[tag] int...
+[punct] );\n    
+[literal] public 
+[tag] String 
+[key] get
+[punct] (
+[tag] int
+[punct] );\n    
+[literal] public 
+[tag] int 
+[key] size
+[punct] ();\n    
+[literal] public 
+[tag] int 
+[key] compareTo
+[punct] (
+[tag] com.example.Sample
+[punct] );\n    
+[literal] public synchronized 
+[tag] void 
+[key] load
+[punct] (
+[tag] java.nio.file.Path
+[punct] )
+[literal]  throws 
+[tag] java.io.IOException, java.lang.InterruptedException
+[punct] ;\n    
+[literal] static native 
+[tag] boolean 
+[key] probe
+[punct] (
+[tag] byte[]
+[punct] );\n    
+[literal] private static 
+[tag] Runnable 
+[key] task
+[punct] ();\n
+[comment]     // 3 synthetic members not shown\n
+[punct] }\n
