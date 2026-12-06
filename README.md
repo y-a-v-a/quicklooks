@@ -311,7 +311,9 @@ Tests/run.sh --damaged --seed 7 --iterations 2000
 
 The runner compiles the renderers without the view code and renders each file
 in a child process, so a renderer that traps fails one test, not the run.
-The child runs with a fixed locale and time zone.
+The child runs with a fixed locale and time zone. A wrong option, or an
+iteration count below 1, stops the run with exit status 64 before anything is
+rendered.
 
 - **Samples.** Each file in `samples/` is rendered and compared with
   `Tests/golden/<name>.txt`, which records the text and the color of every run.
