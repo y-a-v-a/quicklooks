@@ -1,0 +1,447 @@
+[punct] sample.sqlite
+[dim]   •  66 KB  •  5 tables, 1 view, 3 indexes, 1 trigger\n\nSQLite 
+[plain] 3.51.0
+[dim]   •  
+[plain] UTF-8
+[dim]   •  
+[plain] rollback journal
+[dim]   •  pages 
+[number] 16 × 4 KB
+[punct] \n
+[dim] user_version 
+[number] 7
+[dim]   •  application_id 
+[tag] 'QULK' (0x51554C4B)
+[punct] \n\n
+[punct*] TABLES\n
+[key]   empty_table
+[punct]      
+[number] 0
+[dim]  rows
+[punct] \n
+[key]   notes
+[punct]            
+[number] 1
+[dim]  row  virtual, fts5
+[punct] \n
+[dim]   notes_config
+[punct]     
+[number] 1
+[dim]  row  storage for notes
+[punct] \n
+[dim]   notes_content
+[punct]    
+[number] 1
+[dim]  row  storage for notes
+[punct] \n
+[dim]   notes_data
+[punct]       
+[number] 3
+[dim]  rows  storage for notes
+[punct] \n
+[dim]   notes_docsize
+[punct]    
+[number] 1
+[dim]  row  storage for notes
+[punct] \n
+[dim]   notes_idx
+[punct]        
+[number] 1
+[dim]  row  storage for notes
+[punct] \n
+[key]   order "items"
+[punct]    
+[number] 3
+[dim]  rows
+[punct] \n
+[key]   teams
+[punct]            
+[number] 3
+[dim]  rows
+[punct] \n
+[key]   users
+[punct]           
+[number] 45
+[dim]  rows
+[punct] \n\n
+[dim] ━━ 
+[key*] empty_table
+[dim]  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  
+[number] 0
+[dim]  rows
+[punct] \n
+[plain]   x  
+[punct] \n\n
+[dim] ━━ 
+[key*] notes
+[dim]  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  
+[number] 1
+[dim]  row
+[punct] \n
+[dim]   virtual table using fts5\n
+[plain]   title  
+[punct] \n
+[plain]   body   
+[punct] \n\n  
+[key*] title     
+[dim]  │ 
+[key*] body                          
+[dim] \n  ───────────┼───────────────────────────────\n
+[punct]   
+[string] Quick Look
+[dim]  │ 
+[string] Space bar previews for SQLite.
+[punct] \n\n
+[dim] ━━ 
+[key*] order "items"
+[dim]  ━━━━━━━━━━━━━━━━━━━━━━━━━━━  
+[number] 3
+[dim]  rows
+[punct] \n
+[plain]   order_id  
+[tag] INTEGER
+[punct]   
+[literal] PK
+[punct]   
+[literal] NOT NULL
+[punct] \n
+[plain]   line      
+[tag] INTEGER
+[punct]   
+[literal] PK
+[punct]   
+[literal] NOT NULL
+[punct] \n
+[plain]   sku       
+[tag] TEXT   
+[punct] \n
+[dim]   index primary key
+[punct]  (order_id, line)\n\n  
+[key*] order_id
+[dim]  │ 
+[key*] line
+[dim]  │ 
+[key*] sku  
+[dim] \n  ─────────┼──────┼──────\n
+[punct]   
+[number]        1
+[dim]  │ 
+[number]    1
+[dim]  │ 
+[string] SKU-1
+[punct] \n  
+[number]        1
+[dim]  │ 
+[number]    2
+[dim]  │ 
+[string] SKU-2
+[punct] \n  
+[number]        2
+[dim]  │ 
+[number]    1
+[dim]  │ 
+[string] SKU-3
+[punct] \n\n
+[dim] ━━ 
+[key*] teams
+[dim]  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  
+[number] 3
+[dim]  rows
+[punct] \n
+[plain]   id    
+[tag] INTEGER
+[punct]   
+[literal] PK
+[punct] \n
+[plain]   name  
+[tag] TEXT   
+[punct]   
+[literal] NOT NULL
+[punct] \n
+[dim]   index unique constraint
+[punct]  (name)\n\n  
+[key*] id
+[dim]  │ 
+[key*] name    
+[dim] \n  ───┼─────────\n
+[punct]   
+[number]  1
+[dim]  │ 
+[string] Platform
+[punct] \n  
+[number]  2
+[dim]  │ 
+[string] Design  
+[punct] \n  
+[number]  3
+[dim]  │ 
+[string] Data    
+[punct] \n\n
+[dim] ━━ 
+[key*] users
+[dim]  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  
+[number] 45
+[dim]  rows
+[punct] \n
+[plain]   id           
+[tag] INTEGER
+[punct]   
+[literal] PK
+[punct] \n
+[plain]   email        
+[tag] TEXT   
+[punct]   
+[literal] NOT NULL
+[punct] \n
+[plain]   team_id      
+[tag] INTEGER
+[punct]   
+[key] → teams(id)
+[punct] \n
+[plain]   bio          
+[tag] TEXT   
+[punct] \n
+[plain]   avatar       
+[tag] BLOB   
+[punct] \n
+[plain]   score        
+[tag] REAL   
+[punct]   
+[dim] DEFAULT 0.0
+[punct] \n
+[plain]   created_at   
+[tag] TEXT   
+[punct]   
+[dim] DEFAULT CURRENT_TIMESTAMP
+[punct] \n
+[plain]   email_lower  
+[tag] TEXT   
+[punct]   
+[literal] GENERATED
+[punct] \n
+[dim]   index 
+[plain] users_email
+[literal]  UNIQUE
+[punct]  (email)\n
+[dim]   index 
+[plain] users_active
+[punct]  (team_id)
+[dim]  WHERE …
+[punct] \n\n  
+[key*] id
+[dim]  │ 
+[key*] email             
+[dim]  │ 
+[key*] team_id
+[dim]  │ 
+[key*] bio                                     
+[dim]  │ 
+[key*] avatar        
+[dim]  │ 
+[key*] score   
+[dim]  │ 
+[key*] created_at         
+[dim]  │ 
+[key*] email_lower       
+[dim] \n  ───┼────────────────────┼─────────┼──────────────────────────────────────────┼────────────────┼──────────┼─────────────────────┼───────────────────\n
+[punct]   
+[number]  1
+[dim]  │ 
+[string] ada@example.com   
+[dim]  │ 
+[number]       1
+[dim]  │ 
+[string] Wrote the first program.                
+[dim]  │ <blob 8 bytes> │ 
+[number]     99.5
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] ada@example.com   
+[punct] \n  
+[number]  2
+[dim]  │ 
+[string] grace@example.com 
+[dim]  │ 
+[number]       1
+[dim]  │ 
+[string] Line one↵line two with a tab            
+[dim]  │ NULL           │ 
+[number]     87.0
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] grace@example.com 
+[punct] \n  
+[number]  3
+[dim]  │ 
+[string] linus@example.com 
+[dim]  │ NULL    │ NULL                                     │ <blob 2 KB>    │ 
+[number] -0.00125
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] linus@example.com 
+[punct] \n  
+[number]  4
+[dim]  │ 
+[string] émilie@example.com
+[dim]  │ 
+[number]       2
+[dim]  │ 
+[string] Unicode: café — naïve — 日本語          
+[dim]  │ NULL           │ 
+[number]      0.0
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] émilie@example.com
+[punct] \n  
+[number]  5
+[dim]  │ 
+[string] long@example.com  
+[dim]  │ 
+[number]       3
+[dim]  │ 
+[string] A very long biography that goes on well…
+[dim]  │ NULL           │ 
+[number] 1.0e+100
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] long@example.com  
+[punct] \n  
+[number]  6
+[dim]  │ 
+[string] user1@example.com 
+[dim]  │ 
+[number]       2
+[dim]  │ NULL                                     │ NULL           │ 
+[number]      1.0
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] user1@example.com 
+[punct] \n  
+[number]  7
+[dim]  │ 
+[string] user2@example.com 
+[dim]  │ 
+[number]       3
+[dim]  │ NULL                                     │ NULL           │ 
+[number]      2.0
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] user2@example.com 
+[punct] \n  
+[number]  8
+[dim]  │ 
+[string] user3@example.com 
+[dim]  │ 
+[number]       1
+[dim]  │ NULL                                     │ NULL           │ 
+[number]      3.0
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] user3@example.com 
+[punct] \n  
+[number]  9
+[dim]  │ 
+[string] user4@example.com 
+[dim]  │ 
+[number]       2
+[dim]  │ NULL                                     │ NULL           │ 
+[number]      4.0
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] user4@example.com 
+[punct] \n  
+[number] 10
+[dim]  │ 
+[string] user5@example.com 
+[dim]  │ 
+[number]       3
+[dim]  │ NULL                                     │ NULL           │ 
+[number]      5.0
+[dim]  │ 
+[string] 2026-09-23 19:32:04
+[dim]  │ 
+[string] user5@example.com 
+[punct] \n
+[dim]   … 35 more rows\n
+[punct] \n
+[punct*] VIEWS\n
+[key] CREATE
+[plain]  
+[key] VIEW
+[plain]  team_sizes 
+[key] AS
+[plain] \n  
+[key] SELECT
+[plain]  t
+[punct] .
+[plain] name
+[punct] ,
+[plain]  count
+[punct] (
+[plain] u
+[punct] .
+[plain] id
+[punct] )
+[plain]  
+[key] AS
+[plain]  members   
+[comment] -- one row per team
+[plain] \n  
+[key] FROM
+[plain]  teams t 
+[key] LEFT
+[plain]  
+[key] JOIN
+[plain]  users u 
+[key] ON
+[plain]  u
+[punct] .
+[plain] team_id = t
+[punct] .
+[plain] id\n  
+[key] GROUP
+[plain]  
+[key] BY
+[plain]  t
+[punct] .
+[plain] id
+[punct] \n\n
+[punct*] TRIGGERS\n
+[key] CREATE
+[plain]  
+[key] TRIGGER
+[plain]  users_touch 
+[key] AFTER
+[plain]  
+[key] UPDATE
+[plain]  
+[key] OF
+[plain]  email 
+[key] ON
+[plain]  users\n
+[key] BEGIN
+[plain] \n  
+[key] UPDATE
+[plain]  users 
+[key] SET
+[plain]  created_at = 
+[string] 'it''s changed'
+[plain]  
+[key] WHERE
+[plain]  id = 
+[key] NEW
+[punct] .
+[plain] id
+[punct] ;
+[plain] \n
+[key] END
+[punct] \n\n

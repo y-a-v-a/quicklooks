@@ -2,7 +2,7 @@ import Cocoa
 
 @MainActor
 final class PreviewViewController: TextPreviewController {
-    override class func render(url: URL) throws -> NSAttributedString {
+    nonisolated override class func render(url: URL) throws -> NSAttributedString {
         try FontRenderer.render(url: url)
     }
 }

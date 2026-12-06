@@ -1,0 +1,19 @@
+[punct] sample.zip
+[dim]   •  2 KB  •  zip archive  •  4 files  •  3 KB unpacked\n\n
+[punct*] ENTRIES\n
+[number]    823 bytes
+[punct]   2026-09-26 10:23  
+[plain] Dockerfile
+[punct] \n
+[number]         1 KB
+[punct]   2026-09-26 10:32  
+[plain] README.md
+[punct] \n
+[number]    385 bytes
+[punct]   2026-09-06 21:36  
+[plain] sample.ini
+[punct] \n
+[number]    663 bytes
+[punct]   2026-09-06 21:36  
+[plain] sample.yaml
+[punct] \n

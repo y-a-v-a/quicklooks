@@ -1,0 +1,37 @@
+[punct] sample.vm
+[dim]   •  7 lines  •  206 bytes\n\n1  
+[comment] ## Velocity: line comment
+[punct] \n
+[dim] 2  
+[comment] #* block comment
+[punct] \n
+[dim] 3  
+[comment]    spanning lines *#
+[punct] \n
+[dim] 4  
+[plain] #set( 
+[tag] $greeting
+[plain]  = 
+[string] "Hello"
+[plain]  )
+[punct] \n
+[dim] 5  
+[plain] #foreach( 
+[tag] $item
+[plain]  in 
+[tag] $items
+[plain]  )
+[punct] \n
+[dim] 6  
+[punct]   
+[plain] <li class=
+[string] "item"
+[plain] >
+[tag] $greeting
+[plain] , 
+[tag] ${item.name}
+[plain] ! Visit http://example.com#anchor</li>
+[punct] \n
+[dim] 7  
+[plain] #end
+[punct] \n

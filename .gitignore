@@ -4,3 +4,4 @@ build/
 *.xcuserstate
 xcuserdata/
 !samples/sample.log
+samples/DINPro_normal_condensed_700_subset1.woff2

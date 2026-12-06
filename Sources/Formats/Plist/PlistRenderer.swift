@@ -39,9 +39,9 @@ enum PlistRenderer {
         defer { try? handle.close() }
         let prefix = try handle.read(upToCount: maxBytes) ?? Data()
 
-        if !prefix.starts(with: Array("bplist".utf8)), looksLikeXML(prefix) {
-            let source = XMLHighlighter.decode(prefix, truncated: (totalBytes ?? 0) > prefix.count, maxLines: maxLines)
-            return flavor.document(url, source, totalBytes: totalBytes)
+        if !prefix.starts(with: Array("bplist".utf8)), looksLikeXML(prefix),
+           let source = try? XMLHighlighter.source(prefix, totalBytes: totalBytes, maxLines: maxLines) {
+            return flavor.document(url, source)
         }
 
         if let totalBytes, totalBytes > maxDecodeBytes {
@@ -58,8 +58,9 @@ enum PlistRenderer {
         case .openStep: note = "OpenStep, shown as XML"
         default: note = "not UTF-8, re-encoded"
         }
-        let source = XMLHighlighter.split(xml, truncated: false, maxLines: maxLines, note: note)
-        return flavor.document(url, source, totalBytes: totalBytes)
+        let source = XMLHighlighter.source(xml, totalBytes: totalBytes, truncated: false, notes: [note],
+                                           maxLines: maxLines)
+        return flavor.document(url, source)
     }
 
     /// UTF-8 XML starts with `<` after an optional BOM and whitespace. UTF-16

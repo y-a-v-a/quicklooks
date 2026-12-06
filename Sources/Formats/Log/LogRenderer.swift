@@ -44,13 +44,17 @@ enum LogRenderer {
         var counts: [Level: Int] = [:]
         let body = NSMutableAttributedString()
         let gutter = String(max(lines.count, 1)).count
+        var cutLines = false
         for (n, line) in lines.enumerated() {
-            body.t(String(format: "%\(gutter)d  ", n + 1), PreviewStyle.dim)
+            TextSource.writeGutter(n + 1, width: gutter, into: body)
+            let lineStart = body.length
             if let level = write(line, into: body) { counts[level, default: 0] += 1 }
+            if TextSource.cutLine(in: body, from: lineStart) { cutLines = true }
             body.t("\n", PreviewStyle.punct)
         }
         if let e = counts[.error] { facts.append("\(e.formatted()) error\(e == 1 ? "" : "s")") }
         if let w = counts[.warning] { facts.append("\(w.formatted()) warning\(w == 1 ? "" : "s")") }
+        if cutLines { facts.append("long lines cut") }
 
         let out = reportHeader(url, size: size, facts)
         if tailed {
@@ -84,8 +88,11 @@ enum LogRenderer {
 
     /// Appends one coloured line; returns its level, if it names one.
     private static func write(_ line: String, into out: NSMutableAttributedString) -> Level? {
+        // Only the part of a line that will be shown is matched: a megabyte
+        // of dotted names on one line is quadratic work for these patterns.
         let ns = line as NSString
-        let whole = NSRange(location: 0, length: ns.length)
+        let shown = min(ns.length, TextSource.maxLineLength)
+        let whole = NSRange(location: 0, length: shown)
         let styled = NSMutableAttributedString(string: line, attributes: [
             .font: PreviewStyle.mono, .foregroundColor: PreviewStyle.plain
         ])
@@ -95,7 +102,7 @@ enum LogRenderer {
         }
 
         let unwrapped = wrapper.firstMatch(in: line, range: whole).map {
-            NSRange(location: $0.range.length, length: ns.length - $0.range.length)
+            NSRange(location: $0.range.length, length: shown - $0.range.length)
         } ?? whole
         if frame.firstMatch(in: line, range: unwrapped) != nil {
             paint(whole, PreviewStyle.dim)
@@ -106,7 +113,7 @@ enum LogRenderer {
         var rest = whole
         if let m = wrapper.firstMatch(in: line, range: whole) {
             paint(m.range, PreviewStyle.dim)
-            rest = NSRange(location: m.range.length, length: ns.length - m.range.length)
+            rest = NSRange(location: m.range.length, length: shown - m.range.length)
         }
         quoted.enumerateMatches(in: line, range: whole) { m, _, _ in if let m { paint(m.range, PreviewStyle.string) } }
         exception.enumerateMatches(in: line, range: whole) { m, _, _ in if let m { paint(m.range, PreviewStyle.error) } }

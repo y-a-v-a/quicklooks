@@ -1,0 +1,62 @@
+[punct] .gitconfig
+[dim]   •  10 lines  •  225 bytes\n\n 1  
+[comment] # INI-shaped, so it goes to the INI renderer.
+[punct] \n
+[dim]  2  
+[punct*] [
+[tag*] user
+[punct*] ]
+[punct] \n
+[dim]  3  
+[punct] 	
+[key] name 
+[punct] = 
+[string] Jane
+[punct]  
+[string] Doe
+[punct] \n
+[dim]  4  
+[punct] 	
+[key] email 
+[punct] = 
+[string] jane@example.com
+[punct] \n
+[dim]  5  
+[punct*] [
+[tag*] alias
+[punct*] ]
+[punct] \n
+[dim]  6  
+[punct] 	
+[key] lg 
+[punct] = 
+[string] log
+[punct]  
+[string] --graph
+[punct]  
+[string] --oneline
+[punct]  
+[string] --decorate
+[punct] \n
+[dim]  7  
+[punct*] [
+[tag*] url "git@github.com:"
+[punct*] ]
+[punct] \n
+[dim]  8  
+[punct] 	
+[key] insteadOf 
+[punct] = 
+[string] https://github.com/
+[punct] \n
+[dim]  9  
+[punct*] [
+[tag*] core
+[punct*] ]
+[punct] \n
+[dim] 10  
+[punct] 	
+[key] autocrlf 
+[punct] = 
+[string] input
+[punct] \n
