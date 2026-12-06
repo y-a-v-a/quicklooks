@@ -117,6 +117,7 @@ private struct LineWriter {
         // not further on either, so no later position searches for it again:
         // a line of unmatched `[` would otherwise take quadratic time.
         var missing: Set<String> = []
+        var backticks: [Int: [Int]]?
 
         while i < c.count {
             if inHTMLComment {
@@ -134,7 +135,8 @@ private struct LineWriter {
             if Self.matches("<!--", c, at: i) { flush(); inHTMLComment = true; continue }
             if ch == "`" {                                          // `code`, ``co`de``
                 let run = c[i...].prefix { $0 == "`" }.count
-                if let close = Self.closingBackticks(run, in: c, from: i + run, &missing) {
+                if backticks == nil { backticks = Self.backtickRuns(c, from: i) }
+                if let close = Self.closingBackticks(run, from: i + run, &backticks!) {
                     flush()
                     out.t(String(c[i..<close + run]), PreviewStyle.string)
                     i = close + run
@@ -269,22 +271,28 @@ private struct LineWriter {
         return nil
     }
 
-    /// Start of the next run of exactly `run` backticks, which is what closes
-    /// a code span. Walks run by run, so a long run is counted once.
-    private static func closingBackticks(_ run: Int, in c: [Character], from start: Int,
-                                         _ missing: inout Set<String>) -> Int? {
-        let key = "`\(run)"
-        if missing.contains(key) { return nil }
-        var i = start
-        while i < c.count {
-            guard c[i] == "`" else { i += 1; continue }
-            var end = i
-            while end < c.count, c[end] == "`" { end += 1 }
-            if end - i == run { return i }
-            i = end
+    /// Where each run of backticks starts, by length of the run, last one
+    /// first. Made once per line: searching the line again for every length
+    /// that opens a code span takes quadratic time.
+    private static func backtickRuns(_ c: [Character], from start: Int) -> [Int: [Int]] {
+        var runs: [Int: [Int]] = [:]
+        var i = c.count
+        while i > start {
+            guard c[i - 1] == "`" else { i -= 1; continue }
+            var first = i - 1
+            while first > start, c[first - 1] == "`" { first -= 1 }
+            runs[i - first, default: []].append(first)
+            i = first
         }
-        missing.insert(key)
-        return nil
+        return runs
+    }
+
+    /// Start of the next run of exactly `run` backticks, which is what closes
+    /// a code span. `start` only grows along a line, so runs before it are
+    /// dropped for good.
+    private static func closingBackticks(_ run: Int, from start: Int, _ runs: inout [Int: [Int]]) -> Int? {
+        while let next = runs[run]?.last, next < start { runs[run]?.removeLast() }
+        return runs[run]?.last
     }
 
     /// `find`, remembering in `missing` a token the rest of the line lacks.

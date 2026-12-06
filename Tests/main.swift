@@ -821,11 +821,14 @@ for (name, opener) in [("brackets", "[ "), ("link starts without an end", "[a]( 
 }
 let ticks = String(repeating: "`", count: 150_000)
 let shorterTicks = "x" + ticks + "a" + String(ticks.dropLast()) + "a" + String(repeating: "b", count: 60_000)
+let manyTicks = "x" + (1...1_000).map { String(repeating: "`", count: $0) + "a" }.joined()
+    + String(repeating: "b", count: 1_500_000)
 let runLines: [(String, String)] = [
     ("one run of asterisks", "x" + String(repeating: "*", count: 300_000)),
     ("one run of underscores", " " + String(repeating: "_", count: 300_000)),
     ("one run of tildes", "x" + String(repeating: "~", count: 300_000)),
-    ("a backtick run and one a backtick shorter", shorterTicks)
+    ("a backtick run and one a backtick shorter", shorterTicks),
+    ("backtick runs of 1,000 lengths before a long tail", manyTicks)
 ]
 for (name, line) in runLines {
     expectRendered("Markdown source with \(name)", render(.markdownSource, fixture("runs.md", line + "\n")),
@@ -839,6 +842,11 @@ let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\
 expectRendered("Markdown source keeps a fence header as written", fences,
                contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
 expectRun("Markdown source, language of a fence with trailing blanks", fences, "[tag] swift")
+let listBlocks = render(.markdown, fixture("listblocks.md",
+    "1. # First\n\n   more\n2. # Second\n3. ```\n   code\n   ```\n\n   after\n4. plain\n"))
+expectRendered("Markdown list items that start with a heading or a code block keep their marker", listBlocks,
+               contains: ["1.\tFirst\n", "\tmore\n", "2.\tSecond\n", "3.\t\ncode\n", "\tafter\n", "4.\tplain\n"],
+               lacks: ["1.\tmore", "3.\tafter"])
 expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
 
 let htmlCell = String(repeating: "<p>text</p>", count: 600)
