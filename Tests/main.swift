@@ -25,6 +25,7 @@ import zlib
 
 enum Kind: String {
     case yaml, ini, json, jsonl, dockerfile, dotfile, sqlite, plist, xml, archive, classfile, impex, log, font
+    case markdown, markdownSource
     case archiveQuick
 
     /// The previewer macOS routes a file to, by the types build-quicklooks.sh claims.
@@ -43,6 +44,7 @@ enum Kind: String {
         case "impex": return .impex
         case "log": return .log
         case "woff", "woff2": return .font
+        case "md", "markdown": return .markdown
         default: return .dotfile
         }
     }
@@ -64,6 +66,8 @@ enum Kind: String {
         case .impex: return try ImpexRenderer.render(url: url)
         case .log: return try LogRenderer.render(url: url)
         case .font: return try FontRenderer.render(url: url)
+        case .markdown: return try MarkdownRenderer.render(url: url)
+        case .markdownSource: return try MarkdownSourceRenderer.render(url: url)
         }
     }
 }
@@ -792,6 +796,59 @@ expectRendered("XML with a text node of 100,000 characters",
                render(.xml, fixture("longtext.xml", "<a>\n<b>" + String(repeating: "t", count: 100_000) + "</b>\n</a>\n")),
                contains: ["more characters", "</a>"], within: 1.5)
 
+let markdown = "---\ntitle: T\n---\n# Head\n\nSome **bold** text.\n\n```swift\nlet n = 42 // note\n```\n"
+let markdownFile = fixture("doc.md", markdown)
+expectRendered("Markdown preview", render(.markdown, markdownFile),
+               contains: ["title: T", "Head", "Some bold text.", "let n = 42 // note"], lacks: ["**", "```"])
+let markdownSource = render(.markdownSource, markdownFile)
+expectRendered("Markdown source", markdownSource, contains: ["# Head", "**bold**", "```swift"])
+expectRun("Markdown source, heading", markdownSource, "[key*]  Head")
+expectRun("Markdown source, comment in a fence", markdownSource, "[comment] // note")
+expectRendered("Markdown with a byte order mark and CRLF line ends",
+               render(.markdown, fixture("bom.md", bom + Array("# Head\r\n\r\ntext\r\n".utf8))),
+               contains: ["Head", "text"], lacks: ["\r", "\u{FEFF}", "#"])
+expectRendered("Markdown source with one long line",
+               render(.markdownSource, fixture("long.md", String(repeating: "word ", count: 40_000) + "\n")),
+               contains: ["more characters"], within: 2)
+for (name, opener) in [("brackets", "[ "), ("link starts without an end", "[a]( "), ("tags", "<a "),
+                       ("backticks of growing length", "x"), ("emphasis", "**a b"), ("images", "![")] {
+    let line = opener == "x"
+        ? (1...250).map { String(repeating: "`", count: $0) + "a " }.joined()
+        : String(repeating: opener, count: 30_000)
+    expectRendered("Markdown source with a line of unmatched \(name)",
+                   render(.markdownSource, fixture("unmatched.md", line + "\n")),
+                   contains: ["more characters"], within: 2)
+}
+let ticks = String(repeating: "`", count: 150_000)
+let shorterTicks = "x" + ticks + "a" + String(ticks.dropLast()) + "a" + String(repeating: "b", count: 60_000)
+let manyTicks = "x" + (1...1_000).map { String(repeating: "`", count: $0) + "a" }.joined()
+    + String(repeating: "b", count: 1_500_000)
+let runLines: [(String, String)] = [
+    ("one run of asterisks", "x" + String(repeating: "*", count: 300_000)),
+    ("one run of underscores", " " + String(repeating: "_", count: 300_000)),
+    ("one run of tildes", "x" + String(repeating: "~", count: 300_000)),
+    ("a backtick run and one a backtick shorter", shorterTicks),
+    ("backtick runs of 1,000 lengths before a long tail", manyTicks)
+]
+for (name, line) in runLines {
+    expectRendered("Markdown source with \(name)", render(.markdownSource, fixture("runs.md", line + "\n")),
+                   contains: ["more characters"], within: 2)
+}
+let codeSpans = render(.markdownSource, fixture("spans.md", "a ``b ` c`` d ```e`` f\n"))
+expectRun("Markdown source, code span closed by a run of the same length", codeSpans, "[string] ``b ` c``")
+expectRendered("Markdown source, backticks without a run of the same length stay plain", codeSpans,
+               contains: [" d ```e`` f"])
+let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
+expectRendered("Markdown source keeps a fence header as written", fences,
+               contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
+expectRun("Markdown source, language of a fence with trailing blanks", fences, "[tag] swift")
+let listBlocks = render(.markdown, fixture("listblocks.md",
+    "1. # First\n\n   more\n2. # Second\n3. ```\n   code\n   ```\n\n   after\n4. plain\n"))
+expectRendered("Markdown list items that start with a heading or a code block keep their marker", listBlocks,
+               contains: ["1.\tFirst\n", "\tmore\n", "2.\tSecond\n", "3.\t\ncode\n", "\tafter\n", "4.\tplain\n"],
+               lacks: ["1.\tmore", "3.\tafter"])
+expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
+
 let htmlCell = String(repeating: "<p>text</p>", count: 600)
 expectRendered("ImpEx with HTML in a long cell",
                render(.impex, fixture("html.impex", "INSERT_UPDATE Product;code[unique=true];description\n;p1;\(htmlCell)\n")),
@@ -806,16 +863,21 @@ let damagedFiles = onlyDamaged
     ? try FileManager.default.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)
         .filter { !skipped.contains($0.lastPathComponent) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     : sampleFiles
-for sample in damagedFiles {
-    let name = sample.lastPathComponent
-    let outcome = child(["fuzz", Kind.of(sample).rawValue, sample.path, String(seed), String(iterations), scratch.path],
+let damagedKinds = damagedFiles.flatMap { sample -> [(URL, Kind)] in
+    let kind = Kind.of(sample)
+    return kind == .markdown ? [(sample, .markdown), (sample, .markdownSource)] : [(sample, kind)]
+}
+for (sample, kind) in damagedKinds {
+    let name = sample.lastPathComponent + (kind == .markdownSource ? ", source" : "")
+    let outcome = child(["fuzz", kind.rawValue, sample.path, String(seed), String(iterations), scratch.path],
                         timeout: max(120, Double(iterations)))
     let last = outcome.output.split(separator: "\n").last.map(String.init) ?? "?"
     if outcome.crashed || outcome.timedOut || outcome.status != 0 {
         let iteration = last == "SLOW" ? outcome.output.split(separator: "\n").dropLast().last.map(String.init) ?? "?" : last
         expect("damaged \(name)", false,
                "\(last == "SLOW" ? "took over 4 s" : outcome.summary) at iteration \(iteration); rebuild it with: "
-               + "build/qltest mutate samples/\(name) \(seed) \(iteration) /tmp/\(name)")
+               + "build/qltest mutate samples/\(sample.lastPathComponent) \(seed) \(iteration) "
+               + "/tmp/\(sample.lastPathComponent)")
     } else {
         expect("damaged \(name)", true)
     }

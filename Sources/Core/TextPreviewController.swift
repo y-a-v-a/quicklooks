@@ -9,8 +9,26 @@ import Quartz
 @MainActor
 class TextPreviewController: NSViewController, QLPreviewingController {
 
-    private let textView = NSTextView()
+    private lazy var textView: NSTextView = {
+        guard let layoutManager = type(of: self).makeLayoutManager() else { return NSTextView() }
+        // A TextKit 1 stack built by hand. The text view does not retain
+        // its storage, so the controller keeps it.
+        let unbounded = CGFloat.greatestFiniteMagnitude
+        let container = NSTextContainer(size: NSSize(width: 820, height: unbounded))
+        container.widthTracksTextView = true
+        layoutManager.addTextContainer(container)
+        customStorage.addLayoutManager(layoutManager)
+        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: 820, height: 620), textContainer: container)
+        view.minSize = .zero
+        view.maxSize = NSSize(width: unbounded, height: unbounded)
+        return view
+    }()
+    private let customStorage = NSTextStorage()
     private let scrollView = NSScrollView()
+
+    /// Override to draw with your own layout manager, like the Markdown
+    /// previewer's rounded code backgrounds. Nil keeps the default view.
+    class func makeLayoutManager() -> NSLayoutManager? { nil }
 
     /// Override. Called on a background thread: rendering a large file takes
     /// a moment, and the main thread has a view to keep alive meanwhile.
@@ -56,7 +74,21 @@ class TextPreviewController: NSViewController, QLPreviewingController {
         let rendered = try await Task.detached(priority: .userInitiated) {
             Rendered(text: try previewer.render(url: url), wraps: previewer.wrapsLines(for: url))
         }.value
-        if !rendered.wraps {
+        display(rendered.text, wraps: rendered.wraps)
+    }
+
+    /// Runs `work` on a background thread and hands its text back, for a
+    /// subclass that renders more than the one text of `render(url:)`.
+    nonisolated static func rendering(
+        _ work: @escaping @Sendable () throws -> NSAttributedString
+    ) async throws -> NSAttributedString {
+        try await Task.detached(priority: .userInitiated) { Rendered(text: try work(), wraps: true) }.value.text
+    }
+
+    /// Shows `rendered` from the top. Subclasses can call it again to swap
+    /// what is shown, like the Markdown previewer's Preview/Source switch.
+    func display(_ rendered: NSAttributedString, wraps: Bool = true) {
+        if !wraps {
             let unbounded = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
             textView.maxSize = unbounded
             textView.isHorizontallyResizable = true
@@ -64,7 +96,7 @@ class TextPreviewController: NSViewController, QLPreviewingController {
             textView.textContainer?.containerSize = unbounded
             scrollView.hasHorizontalScroller = true
         }
-        textView.textStorage?.setAttributedString(rendered.text)
+        textView.textStorage?.setAttributedString(rendered)
         textView.scroll(.zero)
     }
 }
