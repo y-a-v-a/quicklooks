@@ -52,7 +52,7 @@ enum Kind: String {
     func render(_ url: URL) throws -> NSAttributedString {
         switch self {
         case .yaml: return try YAMLRenderer.render(url: url)
-        case .ini: return try INIRenderer.render(url: url)
+        case .ini: return try ConfigRenderer.render(url: url)
         case .json: return try JSONRenderer.render(url: url)
         case .jsonl: return try JSONLRenderer.render(url: url)
         case .dockerfile: return try DockerfileRenderer.render(url: url)
@@ -724,6 +724,22 @@ expectRendered("JSON numbers that are valid",
 
 let crlfYAML = render(.yaml, fixture("crlf.yaml", "parent:\r\n  enabled: true\r\n  count: 42\r\n"))
 expectRendered("YAML with CRLF line ends", crlfYAML, lacks: ["\r"])
+
+let webConfig = "<configuration>\n  <add key=\"a\" value=\"b = c\" />\n</configuration>\n"
+expectRun("XML .config", render(.ini, fixture("web.config", "\n  " + webConfig)), "[tag] configuration")
+expectRun("XML .config with a UTF-8 byte order mark",
+          render(.ini, fixture("bom.config", bom + Array(webConfig.utf8))), "[tag] configuration")
+expectRun("XML .config in UTF-16",
+          render(.ini, fixture("utf16.config", [0xFF, 0xFE] + webConfig.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })),
+          "[tag] configuration")
+let splitSurrogate = "<!-- " + String(repeating: "x", count: 249) + "\u{1F600} -->\n" + webConfig
+expectRun("XML .config in UTF-16 with a character split at the sniffed prefix",
+          render(.ini, fixture("split.config", [0xFF, 0xFE] + splitSurrogate.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })),
+          "[tag] configuration")
+expectRun("XML .config in big-endian UTF-16",
+          render(.ini, fixture("utf16be.config", [0xFE, 0xFF] + webConfig.utf16.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xFF)] })),
+          "[tag] configuration")
+expectRun("INI .config", render(.ini, fixture("app.config", "[section]\nkey = <value>\n")), "[tag*] section")
 expectRun("YAML with CRLF line ends", crlfYAML, "[key] parent")
 expectRun("YAML with CRLF line ends", crlfYAML, "[literal] true")
 expectRun("YAML with CRLF line ends", crlfYAML, "[number] 42")
