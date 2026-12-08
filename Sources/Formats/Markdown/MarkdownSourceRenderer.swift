@@ -99,6 +99,11 @@ private struct LineWriter {
             out.t(String(c[i..<j]), PreviewStyle.literal)
             i = j
         }
+        let spaces = c[i...].prefix { $0 == " " }.count
+        if spaces > 0, Self.listMarker(c, at: i + spaces) != nil {
+            out.t(String(c[i..<i + spaces]), PreviewStyle.punct)
+            i += spaces
+        }
         if let end = Self.listMarker(c, at: i) {                 // - item, 1. item, - [ ] task
             out.t(String(c[i..<end]), PreviewStyle.literal)
             i = end

@@ -804,6 +804,8 @@ let markdownSource = render(.markdownSource, markdownFile)
 expectRendered("Markdown source", markdownSource, contains: ["# Head", "**bold**", "```swift"])
 expectRun("Markdown source, heading", markdownSource, "[key*]  Head")
 expectRun("Markdown source, comment in a fence", markdownSource, "[comment] // note")
+expectRun("Markdown source, indented task list in a quote",
+          render(.markdownSource, fixture("quoted-task.md", ">   - [ ] nested task\n")), "[literal] - [ ] ")
 expectRendered("Markdown with a byte order mark and CRLF line ends",
                render(.markdown, fixture("bom.md", bom + Array("# Head\r\n\r\ntext\r\n".utf8))),
                contains: ["Head", "text"], lacks: ["\r", "\u{FEFF}", "#"])
