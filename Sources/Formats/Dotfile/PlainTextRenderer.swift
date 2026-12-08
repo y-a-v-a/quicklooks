@@ -128,12 +128,14 @@ enum PlainTextRenderer {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         let data = try handle.read(upToCount: maxBytes) ?? Data()
-        let truncated = (totalBytes ?? 0) > data.count
+        var truncated = (totalBytes ?? 0) > data.count
         let decoded = try TextSource.decode(data, truncated: truncated)
         var text = decoded.text
         var notes = decoded.note.map { [$0] } ?? []
         if CodeReflow.isMinified(text, limit: TextSource.maxLineLength) {
-            text = CodeReflow.reflow(text, maxLines: maxLines)
+            let reflowed = CodeReflow.reflow(text, maxLines: maxLines)
+            text = reflowed.text
+            truncated = truncated || reflowed.stoppedEarly
             notes.append("minified, line breaks added")
         }
         return TextSource(text: text, totalBytes: totalBytes, truncated: truncated, notes: notes, maxLines: maxLines)

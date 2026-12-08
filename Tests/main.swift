@@ -771,6 +771,16 @@ let bundle = String(repeating: statement, count: 5_000_000 / statement.count)
 expectRendered("5 MB of JavaScript on one line", render(.dotfile, fixture("bundle.cjs", bundle)),
                contains: ["function a", "minified, line breaks added", "truncated", "return b+c*2;\n"],
                lacks: ["more characters"], within: 1.5)
+expectRendered("JavaScript on one line, two statements past the line limit",
+               render(.dotfile, fixture("limit.cjs", String(repeating: "x();", count: 5002))),
+               contains: ["minified, line breaks added", "truncated"])
+expectRendered("JavaScript on one line, exactly at the line limit",
+               render(.dotfile, fixture("atlimit.cjs", String(repeating: "x();", count: 5000))),
+               contains: ["minified, line breaks added"], lacks: ["truncated"])
+expectRendered("minified JavaScript with a regex after a condition",
+               render(.dotfile, fixture("regex.cjs", "if(x)/a{1,3}/.test(y);while(z)/b{2}/.exec(y);var q=(a+b)/c;{d=1}"
+                                        + String(repeating: "f(1);", count: 1100))),
+               contains: ["if(x)/a{1,3}/.test(y);\n", "while(z)/b{2}/.exec(y);\n", "var q=(a+b)/c;\n", "  d=1\n"])
 expectRendered("5 MB of Go on one line", render(.dotfile, fixture("bundle.go", bundle)),
                contains: ["function a", "more characters"], lacks: ["line breaks added"], within: 1.5)
 let manyLines = String(repeating: String(repeating: statement, count: 20) + "\n", count: 4000)

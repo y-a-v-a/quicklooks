@@ -7,7 +7,7 @@ import Foundation
 /// Breaks after `;` (not inside a `for (…)` header), after `{` and around
 /// `}`, indented by brace depth. Strings, template literals, comments and
 /// regex literals are copied untouched, so nothing inside them moves. Stops
-/// one line past `maxLines`, so the caller marks the result truncated.
+/// one line past `maxLines` and says whether any code was left behind.
 enum CodeReflow {
 
     /// True when some line is longer than `limit` characters.
@@ -24,7 +24,11 @@ enum CodeReflow {
                                                        "of", "new", "delete", "void", "throw", "yield",
                                                        "await"]
 
-    static func reflow(_ text: String, maxLines: Int) -> String {
+    /// Words whose `(…)` is followed by a statement, so a `/` after it
+    /// starts a regex too.
+    private static let headerWords: Set<String> = ["if", "while", "for", "with"]
+
+    static func reflow(_ text: String, maxLines: Int) -> (text: String, stoppedEarly: Bool) {
         let c = Array(text.unicodeScalars)
         var out = String.UnicodeScalarView()
         out.reserveCapacity(c.count + c.count / 8)
@@ -32,6 +36,7 @@ enum CodeReflow {
         // Parens are counted per brace level: a function body inside a call's
         // arguments, as in `(function(){…})()`, still breaks after `;`.
         var outerParens: [Int] = []
+        var headerParens: [Bool] = []
         var atLineStart = true
         var lastSignificant: Unicode.Scalar = "\n"      // last non-blank character outside literals
         var lastWord = ""                               // set while the last token was a word
@@ -81,8 +86,13 @@ enum CodeReflow {
                 end = endOfRegex(c, from: i) ?? i + 1
             case "(":
                 parens += 1
+                headerParens.append(headerWords.contains(lastWord))
             case ")":
                 parens = max(parens - 1, 0)
+                let closesHeader = headerParens.popLast() ?? false
+                emit(i, i + 1); i += 1
+                lastSignificant = closesHeader ? ";" : ")"; lastWord = ""
+                continue
             case "{":
                 if next(after: i + 1) == "}" {          // `{}` stays together
                     emit(i, i + 1); i += 1
@@ -125,7 +135,8 @@ enum CodeReflow {
             if ch != " ", ch != "\t" { lastSignificant = c[end - 1]; lastWord = "" }
             i = end
         }
-        return String(out)
+        let stoppedEarly = c[i...].contains { !$0.properties.isWhitespace }
+        return (String(out), stoppedEarly)
     }
 
     // MARK: literals: each returns the index just past its end
