@@ -863,6 +863,9 @@ let codeSpans = render(.markdownSource, fixture("spans.md", "a ``b ` c`` d ```e`
 expectRun("Markdown source, code span closed by a run of the same length", codeSpans, "[string] ``b ` c``")
 expectRendered("Markdown source, backticks without a run of the same length stay plain", codeSpans,
                contains: [" d ```e`` f"])
+let commentedFence = render(.markdownSource, fixture("commented-fence.md", "<!--\n~~~swift\n-->\n# After\n"))
+expectRun("Markdown source, a fence opener inside an HTML comment stays comment", commentedFence, "[comment] ~~~swift")
+expectRun("Markdown source, a heading after such a comment is a heading again", commentedFence, "[key*]  After")
 let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
 expectRendered("Markdown source keeps a fence header as written", fences,
                contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
@@ -999,6 +1002,15 @@ if let shown = try? MarkdownRenderer.render(url: quoteOrder) {
     expect("Markdown quotes in list items can be drawn", drawnHeight(shown) > 0)
 } else {
     expect("Markdown with quotes in list items renders", false)
+}
+let leadingSublist = fixture("leading-sublist.md", "1. - child\n2. sibling\n\n- 1. > deep\n")
+if let shown = try? MarkdownRenderer.render(url: leadingSublist) {
+    let lines = shown.string.split(separator: "\n").dropFirst().map { $0.replacingOccurrences(of: "\t", with: " ") }
+    expect("Markdown list item that opens with a sublist keeps its own marker",
+           lines == ["1. ", "\u{25E6} child", "2. sibling", "\u{2022} ", "1. ", "deep"], "\(lines)")
+    expect("Markdown list items that open with a sublist can be drawn", drawnHeight(shown) > 0)
+} else {
+    expect("Markdown with a leading sublist renders", false)
 }
 expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
 
