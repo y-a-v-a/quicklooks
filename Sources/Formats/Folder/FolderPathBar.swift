@@ -66,7 +66,13 @@ final class CopyPathControl: NSPathControl {
 
     /// `/Users/me/My Files` becomes `/Users/me/My\ Files`, as Terminal does
     /// for a dropped folder: every character outside a safe set gets a `\`.
-    static func shellEscaped(_ path: String) -> String {
+    /// A `\` cannot keep a line break (`\` and a newline is a line
+    /// continuation), so a path with a control character is put in single
+    /// quotes instead, where every character stays literal.
+    nonisolated static func shellEscaped(_ path: String) -> String {
+        if path.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) {
+            return "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
         let safe = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+,:@%=")
         var out = ""
         for c in path {

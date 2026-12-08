@@ -581,6 +581,30 @@ for wrong in ["", "not json", "[16]", "{\"fontSize\": \"16\"}", "{\"fontSize\": 
     expect("config \(wrong.isEmpty ? "that is empty" : wrong) gives the defaults", config(wrong) == PreviewConfig())
 }
 
+// MARK: - copied folder paths
+
+print("Copied folder paths")
+
+/// What a shell makes of the escaped path: one argument, or more.
+func shellArguments(_ escaped: String) -> [String] {
+    let shell = Process()
+    shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+    shell.arguments = ["-c", "for a in " + escaped + "; do printf '%s\\0' \"$a\"; done"]
+    let pipe = Pipe()
+    shell.standardOutput = pipe
+    try? shell.run()
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    shell.waitUntilExit()
+    return String(decoding: data, as: UTF8.self).split(separator: "\0", omittingEmptySubsequences: false)
+        .dropLast().map(String.init)
+}
+expect("a plain path is copied as Terminal does", CopyPathControl.shellEscaped("/Users/me/My Files") == "/Users/me/My\\ Files")
+for path in ["/Users/me/My Files", "/tmp/it's (1) $HOME `x` *", "/tmp/x\npwd", "/tmp/x\r\npwd", "/tmp/a\tb\u{7F}'c'",
+             "/tmp/caf\u{E9} \u{1F600}"] {
+    let arguments = shellArguments(CopyPathControl.shellEscaped(path))
+    expect("the shell reads \(path.debugDescription) back as one path", arguments == [path], arguments.debugDescription)
+}
+
 // MARK: - declared extensions
 
 print("Declared extensions")
