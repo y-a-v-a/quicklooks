@@ -63,7 +63,7 @@ private struct LineWriter {
             }
             return
         }
-        if let marker = trimmed.first, marker == "`" || marker == "~" {
+        if !inHTMLComment, let marker = trimmed.first, marker == "`" || marker == "~" {
             let run = trimmed.prefix { $0 == marker }.count
             if run >= 3 {
                 let tag = trimmed.dropFirst(run).trimmingCharacters(in: .whitespaces)

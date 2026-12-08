@@ -80,12 +80,30 @@ private struct BlockWriter {
         var item: PresentationIntent.IntentType?
         var itemBlocks: [NSTextBlock] = []
         var itemDepth = 0
+        var marker: String?
+        var list: PresentationIntent.IntentType?
+        var listCount = 0
+        let hanging: CGFloat = 24
+        func markerStyle() -> NSParagraphStyle {
+            MarkdownStyle.paragraph(indent: CGFloat(max(itemDepth - 1, 0)) * 24, hanging: hanging,
+                                    after: 6, blocks: itemBlocks)
+        }
         for p in parts.reversed() {
             switch p.kind {
             case .orderedList, .unorderedList:
                 depth += 1
+                listCount += 1
+                list = p
             case .listItem:
+                if let lone = marker {
+                    closeTable()
+                    out.append(bullet(lone + "\t\n", style: markerStyle()))
+                }
                 (item, itemBlocks, itemDepth) = (p, blocks, depth)
+                marker = nil
+                if let list, seenListItems.insert(p.identity).inserted {
+                    marker = listMarker(p.kind, ordered: list.kind == .orderedList, depth: listCount)
+                }
             case .blockQuote:
                 let block = quoteBlocks[p.identity] ?? {
                     let b = MarkdownBlock(.quoteBar, marginBelow: blocks.isEmpty ? 14 : 0)
@@ -101,17 +119,9 @@ private struct BlockWriter {
             }
         }
         let color = blocks.isEmpty ? MarkdownStyle.text : MarkdownStyle.secondary
-        let hanging: CGFloat = 24
         let indent = CGFloat(max(depth - 1, 0)) * 24
-        let itemStyle = MarkdownStyle.paragraph(indent: CGFloat(max(itemDepth - 1, 0)) * 24, hanging: hanging,
-                                                after: 6, blocks: itemBlocks)
+        let itemStyle = markerStyle()
 
-        // Whatever kind of block opens a list item carries its marker, so a
-        // later paragraph of the same item never gets it instead.
-        var marker: String?
-        if let item, let list = lists.first, seenListItems.insert(item.identity).inserted {
-            marker = listMarker(item.kind, ordered: list.kind == .orderedList, depth: lists.count)
-        }
         let inItem = item != nil && blocks.count == itemBlocks.count
         if !inItem, let lone = marker {
             closeTable()
