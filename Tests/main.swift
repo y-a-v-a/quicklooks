@@ -843,6 +843,10 @@ expectRendered("Markdown source, backticks without a run of the same length stay
 let commentedFence = render(.markdownSource, fixture("commented-fence.md", "<!--\n~~~swift\n-->\n# After\n"))
 expectRun("Markdown source, a fence opener inside an HTML comment stays comment", commentedFence, "[comment] ~~~swift")
 expectRun("Markdown source, a heading after such a comment is a heading again", commentedFence, "[key*]  After")
+let commentedBlocks = render(.markdownSource, fixture("commented-blocks.md", "<!--\n---\n- item\n> quote\n# no\n--> text\n"))
+for line in ["---", "- item", "> quote", "# no", "-->"] {
+    expectRun("Markdown source, \(line) inside an HTML comment is comment", commentedBlocks, "[comment] " + line)
+}
 let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
 expectRendered("Markdown source keeps a fence header as written", fences,
                contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
@@ -980,11 +984,11 @@ if let shown = try? MarkdownRenderer.render(url: quoteOrder) {
 } else {
     expect("Markdown with quotes in list items renders", false)
 }
-let leadingSublist = fixture("leading-sublist.md", "1. - child\n2. sibling\n\n- 1. > deep\n")
+let leadingSublist = fixture("leading-sublist.md", "1. - child\n2. sibling\n\n- 1. > deep\n\n* * * x\n")
 if let shown = try? MarkdownRenderer.render(url: leadingSublist) {
     let lines = shown.string.split(separator: "\n").dropFirst().map { $0.replacingOccurrences(of: "\t", with: " ") }
     expect("Markdown list item that opens with a sublist keeps its own marker",
-           lines == ["1. ", "\u{25E6} child", "2. sibling", "\u{2022} ", "1. ", "deep"], "\(lines)")
+           lines == ["1. ", "\u{25E6} child", "2. sibling", "\u{2022} ", "1. ", "deep", "\u{2022} ", "\u{25E6} ", "\u{25AA} x"], "\(lines)")
     expect("Markdown list items that open with a sublist can be drawn", drawnHeight(shown) > 0)
 } else {
     expect("Markdown with a leading sublist renders", false)
