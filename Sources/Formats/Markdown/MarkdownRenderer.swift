@@ -80,18 +80,19 @@ private struct BlockWriter {
         closeTable()
 
         let quotes = parts.filter { $0.kind == .blockQuote }
-        let quoteBlock = quotes.first.map { q in
-            quoteBlocks[q.identity] ?? {
-                let b = MarkdownBlock(.quoteBar, marginBelow: 14)
+        var blocks: [NSTextBlock] = []
+        for q in quotes.reversed() {
+            let block = quoteBlocks[q.identity] ?? {
+                let b = MarkdownBlock(.quoteBar, marginBelow: blocks.isEmpty ? 14 : 0)
                 b.setWidth(14, type: .absoluteValueType, for: .padding, edge: .minX)
-                quoteBlocks[q.identity] = b
                 return b
             }()
+            quoteBlocks[q.identity] = block
+            blocks.append(block)
         }
         let color = quotes.isEmpty ? MarkdownStyle.text : MarkdownStyle.secondary
         let indent = CGFloat(max(lists.count - 1, 0)) * 24
         let hanging: CGFloat = 24
-        let blocks = [quoteBlock].compactMap { $0 }
 
         // Whatever kind of block opens a list item carries its marker, so a
         // later paragraph of the same item never gets it instead.
@@ -118,7 +119,7 @@ private struct BlockWriter {
             let box = MarkdownBlock(.fill(MarkdownStyle.codeFill), padding: 18, marginBelow: 16)
             let block = MarkdownCode.highlight(code + "\n", language: language)
             block.addAttribute(.paragraphStyle, value: MarkdownStyle.paragraph(
-                indent: indent, after: 0, lineSpacing: 3, blocks: [quoteBlock, box].compactMap { $0 }),
+                indent: indent, after: 0, lineSpacing: 3, blocks: blocks + [box]),
                 range: NSRange(location: 0, length: block.length))
             out.append(block)
         case .thematicBreak:
