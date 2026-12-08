@@ -63,7 +63,8 @@ private struct LineWriter {
             }
             return
         }
-        if !inHTMLComment, let marker = trimmed.first, marker == "`" || marker == "~" {
+        if inHTMLComment { inline(c, from: 0, table: false, into: out); return }
+        if let marker = trimmed.first, marker == "`" || marker == "~" {
             let run = trimmed.prefix { $0 == marker }.count
             if run >= 3 {
                 let tag = trimmed.dropFirst(run).trimmingCharacters(in: .whitespaces)
@@ -83,7 +84,7 @@ private struct LineWriter {
         var i = c.prefix { $0 == " " || $0 == "\t" }.count
         out.t(String(c[0..<i]), PreviewStyle.punct)
 
-        if !inHTMLComment, i < c.count, c[i] == "#" {             // # Heading
+        if i < c.count, c[i] == "#" {             // # Heading
             let hashes = c[i...].prefix { $0 == "#" }.count
             if hashes <= 6, i + hashes == c.count || c[i + hashes] == " " {
                 out.t(String(c[i..<i + hashes]), PreviewStyle.punct)
