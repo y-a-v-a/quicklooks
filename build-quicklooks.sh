@@ -30,7 +30,6 @@
 #   FontPreviewer         nl.vincentbruijn.woff2,              .woff2 .woff
 #                         nl.vincentbruijn.woff
 #   MarkdownPreviewer     net.daringfireball.markdown          .md .markdown
-#   FolderPreviewer       public.folder                        folders
 #
 # No Xcode project: an app extension is a bundle with an Info.plist and a
 # binary, and swiftc produces both. The only non-obvious part is the entry
@@ -70,7 +69,6 @@ EXTENSIONS=(
   "ClassFilePreviewer:classfile:com.sun.java-class:Formats/ClassFile/ClassFileRenderer.swift Formats/ClassFile/ClassFilePreviewViewController.swift"
   "LogPreviewer:log:com.apple.log:Formats/Log/LogRenderer.swift Formats/Log/LogPreviewViewController.swift"
   "FontPreviewer:font:nl.vincentbruijn.woff2,nl.vincentbruijn.woff:Formats/Font/FontRenderer.swift Formats/Font/FontPreviewViewController.swift"
-  "FolderPreviewer:folder:public.folder:Formats/Folder/FolderListing.swift Formats/Folder/FolderTable.swift Formats/Folder/FolderPathBar.swift Formats/Folder/FolderPreviewViewController.swift"
   "MarkdownPreviewer:markdown:net.daringfireball.markdown:Formats/Dotfile/PlainTextRenderer.swift Formats/Dotfile/Languages.swift Formats/Dotfile/CodeReflow.swift Formats/Markdown/MarkdownStyle.swift Formats/Markdown/MarkdownCode.swift Formats/Markdown/MarkdownRenderer.swift Formats/Markdown/MarkdownSourceRenderer.swift Formats/Markdown/MarkdownPreviewViewController.swift"
 )
 SHARED="Core/PreviewConfig.swift Core/PreviewStyle.swift Core/TextPreviewController.swift Core/TextSource.swift Core/ByteReader.swift"
