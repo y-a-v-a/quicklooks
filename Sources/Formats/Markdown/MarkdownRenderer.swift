@@ -73,35 +73,56 @@ private struct BlockWriter {
             out.append(inline(text, font: MarkdownStyle.body, paragraph: MarkdownStyle.paragraph()))
             return
         }
-        let quotes = parts.filter { $0.kind == .blockQuote }
+        // Outermost first: a quote inside a list item starts where the item's
+        // text does, and only a quote around the list holds its marker.
         var blocks: [NSTextBlock] = []
-        for q in quotes.reversed() {
-            let block = quoteBlocks[q.identity] ?? {
-                let b = MarkdownBlock(.quoteBar, marginBelow: blocks.isEmpty ? 14 : 0)
-                b.setWidth(14, type: .absoluteValueType, for: .padding, edge: .minX)
-                return b
-            }()
-            quoteBlocks[q.identity] = block
-            blocks.append(block)
+        var depth = 0
+        var item: PresentationIntent.IntentType?
+        var itemBlocks: [NSTextBlock] = []
+        var itemDepth = 0
+        for p in parts.reversed() {
+            switch p.kind {
+            case .orderedList, .unorderedList:
+                depth += 1
+            case .listItem:
+                (item, itemBlocks, itemDepth) = (p, blocks, depth)
+            case .blockQuote:
+                let block = quoteBlocks[p.identity] ?? {
+                    let b = MarkdownBlock(.quoteBar, marginBelow: blocks.isEmpty ? 14 : 0)
+                    b.setWidth(14, type: .absoluteValueType, for: .padding, edge: .minX)
+                    if depth > 0 { b.setWidth(CGFloat(depth) * 24, type: .absoluteValueType, for: .margin, edge: .minX) }
+                    return b
+                }()
+                quoteBlocks[p.identity] = block
+                blocks.append(block)
+                depth = 0
+            default:
+                break
+            }
         }
-        let color = quotes.isEmpty ? MarkdownStyle.text : MarkdownStyle.secondary
-        let indent = CGFloat(max(lists.count - 1, 0)) * 24
+        let color = blocks.isEmpty ? MarkdownStyle.text : MarkdownStyle.secondary
         let hanging: CGFloat = 24
+        let indent = CGFloat(max(depth - 1, 0)) * 24
+        let itemStyle = MarkdownStyle.paragraph(indent: CGFloat(max(itemDepth - 1, 0)) * 24, hanging: hanging,
+                                                after: 6, blocks: itemBlocks)
 
         // Whatever kind of block opens a list item carries its marker, so a
         // later paragraph of the same item never gets it instead.
-        let item = lists.isEmpty ? nil
-            : parts.first(where: { if case .listItem = $0.kind { return true }; return false })
         var marker: String?
         if let item, let list = lists.first, seenListItems.insert(item.identity).inserted {
             marker = listMarker(item.kind, ordered: list.kind == .orderedList, depth: lists.count)
         }
-        let itemStyle = MarkdownStyle.paragraph(indent: indent, hanging: hanging, after: 6, blocks: blocks)
+        let inItem = item != nil && blocks.count == itemBlocks.count
+        if !inItem, let lone = marker {
+            closeTable()
+            out.append(bullet(lone + "\t\n", style: itemStyle))
+            marker = nil
+        }
 
         // A table, code block or rule in a list item starts where the item's
         // text does: an unseen block around it holds that margin.
         var boxed = blocks
-        if item != nil {
+        if inItem {
             let inset = NSTextBlock()
             inset.setValue(100, type: .percentageValueType, for: .width)
             inset.setWidth(indent + hanging, type: .absoluteValueType, for: .margin, edge: .minX)
@@ -121,10 +142,10 @@ private struct BlockWriter {
         switch kind {
         case .header(let level):
             let rule: [NSTextBlock] = level <= 2 ? [MarkdownBlock(.dottedRule, marginBelow: 18)] : []
-            let style = MarkdownStyle.paragraph(indent: item == nil ? 0 : indent, hanging: item == nil ? 0 : hanging,
+            let style = MarkdownStyle.paragraph(indent: inItem ? indent : 0, hanging: inItem ? hanging : 0,
                                                 before: level <= 2 ? 14 : 8, after: level <= 2 ? 8 : 10,
                                                 blocks: blocks + rule)
-            if item != nil { out.append(bullet((marker ?? "") + "\t", style: style)) }
+            if inItem { out.append(bullet((marker ?? "") + "\t", style: style)) }
             out.append(inline(text, font: MarkdownStyle.heading(level), paragraph: style, color: color))
         case .codeBlock(let language):
             if let marker { out.append(bullet(marker + "\t\n", style: itemStyle)) }
@@ -143,7 +164,7 @@ private struct BlockWriter {
                 .paragraphStyle: MarkdownStyle.paragraph(after: 14, blocks: boxed + [MarkdownBlock(.dottedRule)])
             ]))
         default:
-            if item != nil {
+            if inItem {
                 var body = inline(text, font: MarkdownStyle.body, paragraph: itemStyle, color: color)
                 var lead = marker.map { $0 + "\t" } ?? "\t"
                 (body, lead) = taskBox(body, bullet: lead, isFirst: marker != nil)

@@ -90,6 +90,9 @@ final class MarkdownBlock: NSTextBlock {
         // NSTextView is flipped, so maxY is the bottom edge.
         var r = frameRect
         r.size.height -= width(for: .margin, edge: .maxY)
+        let left = width(for: .margin, edge: .minX)
+        r.origin.x += left
+        r.size.width -= left
 
         switch decoration {
         case .fill(let color):

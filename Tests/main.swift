@@ -967,6 +967,29 @@ if let shown = try? MarkdownRenderer.render(url: itemBlocks) {
 } else {
     expect("Markdown with blocks in list items renders", false)
 }
+let quoteOrder = fixture("quote-order.md", "- > inner\n\n> - outer\n\n1. first\n\n   > second\n   >\n   > - third\n")
+if let shown = try? MarkdownRenderer.render(url: quoteOrder) {
+    let whole = shown.string as NSString
+    func quoteMargins(at location: Int) -> [CGFloat] {
+        guard location != NSNotFound, location < whole.length else { return [-1] }
+        let blocks = (shown.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks ?? []
+        return blocks.filter { $0 is MarkdownBlock }.map { $0.width(for: .margin, edge: .minX) }
+    }
+    let margins = [
+        quoteMargins(at: whole.range(of: "\u{2022}").location),
+        quoteMargins(at: whole.range(of: "inner").location),
+        quoteMargins(at: whole.range(of: "outer").location - 1),
+        quoteMargins(at: whole.range(of: "outer").location),
+        quoteMargins(at: whole.range(of: "1.").location),
+        quoteMargins(at: whole.range(of: "second").location),
+        quoteMargins(at: whole.range(of: "third").location)
+    ]
+    expect("Markdown quote in a list item starts at the item's text, quote around a list holds the marker",
+           margins == [[], [24], [0], [0], [], [24], [24]], "\(margins) \(String(reflecting: shown.string))")
+    expect("Markdown quotes in list items can be drawn", drawnHeight(shown) > 0)
+} else {
+    expect("Markdown with quotes in list items renders", false)
+}
 expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
 
 let htmlCell = String(repeating: "<p>text</p>", count: 600)
