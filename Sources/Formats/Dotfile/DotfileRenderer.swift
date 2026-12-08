@@ -22,7 +22,8 @@ enum DotfileRenderer {
     static func render(url: URL) throws -> NSAttributedString {
         if SQLiteRenderer.isSQLite(url) { return try SQLiteRenderer.render(url: url) }
         if ArchiveRenderer.isArchive(url) { return try ArchiveRenderer.render(url: url) }
-        guard try looksLikeText(url) else { throw TextSource.NotText() }
+        let claimedByType = typedExtensions.contains(url.pathExtension.lowercased())
+        guard try claimedByType || looksLikeText(url) else { throw TextSource.NotText() }
 
         switch kind(of: url) {
         case .dockerfile:  return try DockerfileRenderer.render(url: url)
@@ -51,6 +52,13 @@ enum DotfileRenderer {
         }
         return false
     }
+
+    /// macOS previews these as text in any encoding by itself, and they are
+    /// claimed from it by type, so they must not do worse: UTF-16 and
+    /// Latin-1 are left to TextSource, which names them in the header and
+    /// still refuses a NUL.
+    private static let typedExtensions: Set<String> = ["py", "pyw", "pyi", "js", "mjs", "cjs", "jsx",
+                                                       "php", "phtml", "sql"]
 
     private static func firstByteIsBracket(_ url: URL) throws -> Bool {
         let handle = try FileHandle(forReadingFrom: url)

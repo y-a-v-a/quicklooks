@@ -40,6 +40,10 @@ enum CodeReflow {
         var atLineStart = true
         var lastSignificant: Unicode.Scalar = "\n"      // last non-blank character outside literals
         var lastWord = ""                               // set while the last token was a word
+        // A `/` that finds no end costs a scan of the rest of its line. The
+        // budget keeps a file full of those linear instead of quadratic.
+        var regexBudget = max(c.count * 2, 10_000)
+        var lineEnd = -1
 
         /// Starts a new line, or re-indents the current one if it is still
         /// empty, as when two `}` follow each other.
@@ -81,9 +85,14 @@ enum CodeReflow {
                 emit(i, end)                            // keeps its own line breaks
                 i = end
                 continue
-            case "/" where "(,=:[!&|?{};+-*%<>~^\n".unicodeScalars.contains(lastSignificant)
-                            || regexAfterWords.contains(lastWord):
-                end = endOfRegex(c, from: i) ?? i + 1
+            case "/" where regexBudget > 0 && ("(,=:[!&|?{};+-*%<>~^\n".unicodeScalars.contains(lastSignificant)
+                                               || regexAfterWords.contains(lastWord)):
+                if let close = endOfRegex(c, from: i) {
+                    end = close
+                } else {
+                    if lineEnd < i { lineEnd = c[i...].firstIndex(of: "\n") ?? c.count }
+                    regexBudget -= lineEnd - i
+                }
             case "(":
                 parens += 1
                 headerParens.append(headerWords.contains(lastWord))
@@ -167,6 +176,7 @@ enum CodeReflow {
                     case "{": level += 1; j += 1
                     case "}": level -= 1; j += 1
                     case "\"", "'": j = endOfString(c, from: j)
+                    case "/" where j + 1 < c.count && c[j + 1] == "*": j = endOfBlockComment(c, from: j)
                     case "`" where nesting < 32: j = endOfTemplate(c, from: j, nesting: nesting + 1)
                     default: j += 1
                     }

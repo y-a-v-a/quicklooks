@@ -791,6 +791,18 @@ expectRendered("minified JavaScript with templates nested very deep",
 expectRendered("JSX on one long line keeps its text as it is",
                render(.dotfile, fixture("long.jsx", "const a=<div>before;after</div>;" + String(repeating: "f(1);", count: 1100))),
                contains: ["<div>before;after</div>;f(1);"], lacks: ["line breaks added"])
+expectRendered("minified JavaScript with a comment inside a template",
+               render(.dotfile, fixture("commented.cjs", "const u=`${/*`*/1}v;{w}`;" + String(repeating: "f(1);", count: 1100))),
+               contains: ["const u=`${/*`*/1}v;{w}`;\n"])
+expectRendered("JavaScript full of slashes that never close",
+               render(.dotfile, fixture("slashes.cjs", String(repeating: "(/[", count: 80_000))),
+               contains: ["(/[(/["], within: 2)
+let utf16SQL: [UInt8] = [0xFF, 0xFE] + "SELECT 1;\n".utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }
+expectRendered("SQL in UTF-16", render(.dotfile, fixture("export.sql", utf16SQL)), contains: ["SELECT 1;", "UTF-16"])
+expectRendered("SQL in Latin-1", render(.dotfile, fixture("latin1.sql", Array("SELECT 'caf".utf8) + [0xE9] + Array("';\n".utf8))),
+               contains: ["caf\u{E9}", "Latin-1"])
+expectRendered("PHP in Latin-1", render(.dotfile, fixture("latin1.php", Array("<?php echo 'caf".utf8) + [0xE9] + Array("';\n".utf8))),
+               contains: ["caf\u{E9}", "Latin-1"])
 expectRendered("5 MB of Go on one line", render(.dotfile, fixture("bundle.go", bundle)),
                contains: ["function a", "more characters"], lacks: ["line breaks added"], within: 1.5)
 let manyLines = String(repeating: String(repeating: statement, count: 20) + "\n", count: 4000)
