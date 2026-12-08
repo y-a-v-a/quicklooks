@@ -882,6 +882,25 @@ if let shown = try? MarkdownRenderer.render(url: linksFile) {
 } else {
     expect("Markdown with links renders", false)
 }
+let nestedQuotes = fixture("nested-quotes.md", "> outer\n>\n> > inner\n> >\n> > > deepest\n>\n> back\n")
+if let shown = try? MarkdownRenderer.render(url: nestedQuotes) {
+    let whole = shown.string as NSString
+    func blocks(of word: String) -> [NSTextBlock] {
+        let range = whole.range(of: word)
+        guard range.location != NSNotFound else { return [] }
+        return (shown.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks ?? []
+    }
+    let depths = ["outer", "inner", "deepest", "back"].map { blocks(of: $0).count }
+    expect("Markdown nested quotes keep one block per level", depths == [1, 2, 3, 1], "\(depths)")
+    expect("Markdown nested quote sits inside the outer quote's block",
+           blocks(of: "outer").first != nil
+               && blocks(of: "inner").first === blocks(of: "outer").first
+               && blocks(of: "deepest").first === blocks(of: "outer").first
+               && blocks(of: "deepest").dropFirst().first === blocks(of: "inner").last
+               && blocks(of: "back").first === blocks(of: "outer").first)
+} else {
+    expect("Markdown with nested quotes renders", false)
+}
 expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
 
 let htmlCell = String(repeating: "<p>text</p>", count: 600)
