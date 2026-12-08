@@ -151,8 +151,10 @@ enum CodeReflow {
         return min(j, c.count)
     }
 
-    /// `` `…${ expr }…` ``: braces inside `${}` are counted, not reflowed.
-    private static func endOfTemplate(_ c: [Unicode.Scalar], from start: Int) -> Int {
+    /// `` `…${ expr }…` ``: braces inside `${}` are counted, not reflowed,
+    /// and a string or template in there is skipped whole. The nesting is
+    /// bounded, so a crafted file cannot exhaust the stack.
+    private static func endOfTemplate(_ c: [Unicode.Scalar], from start: Int, nesting: Int = 0) -> Int {
         var j = start + 1
         while j < c.count {
             if c[j] == "\\" { j += 2; continue }
@@ -161,8 +163,13 @@ enum CodeReflow {
                 var level = 1
                 j += 2
                 while j < c.count, level > 0 {
-                    if c[j] == "{" { level += 1 } else if c[j] == "}" { level -= 1 }
-                    j += 1
+                    switch c[j] {
+                    case "{": level += 1; j += 1
+                    case "}": level -= 1; j += 1
+                    case "\"", "'": j = endOfString(c, from: j)
+                    case "`" where nesting < 32: j = endOfTemplate(c, from: j, nesting: nesting + 1)
+                    default: j += 1
+                    }
                 }
                 continue
             }

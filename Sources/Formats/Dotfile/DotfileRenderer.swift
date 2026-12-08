@@ -146,7 +146,10 @@ enum DotfileRenderer {
         }
         map["vim"] = .text(.vim)
         for e in ["py", "pyw", "pyi"] { map[e] = .text(.python) }
-        for e in ["js", "mjs", "cjs", "jsx"] { map[e] = .text(.javascript) }
+        for e in ["js", "mjs", "cjs"] { map[e] = .text(.javascript) }
+        var jsx = PlainTextRenderer.Syntax.javascript
+        jsx.reflowsMinified = false
+        map["jsx"] = .text(jsx)
         for e in ["php", "phtml"] { map[e] = .text(.php) }
         map["sql"] = .text(.sql)
         map["snap"] = .text(.cLike)                                   // Jest snapshots are JavaScript

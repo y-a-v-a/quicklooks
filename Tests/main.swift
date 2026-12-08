@@ -781,6 +781,16 @@ expectRendered("minified JavaScript with a regex after a condition",
                render(.dotfile, fixture("regex.cjs", "if(x)/a{1,3}/.test(y);while(z)/b{2}/.exec(y);var q=(a+b)/c;{d=1}"
                                         + String(repeating: "f(1);", count: 1100))),
                contains: ["if(x)/a{1,3}/.test(y);\n", "while(z)/b{2}/.exec(y);\n", "var q=(a+b)/c;\n", "  d=1\n"])
+expectRendered("minified JavaScript with a template inside a template",
+               render(.dotfile, fixture("nested.cjs", "const s=`${`a}b`}x;{tail}`;const t=`${'}'}y;{z}`;"
+                                        + String(repeating: "f(1);", count: 1100))),
+               contains: ["const s=`${`a}b`}x;{tail}`;\n", "const t=`${'}'}y;{z}`;\n"])
+expectRendered("minified JavaScript with templates nested very deep",
+               render(.dotfile, fixture("deep.cjs", String(repeating: "`${", count: 200_000) + ";f(1);")),
+               contains: ["minified"], within: 2.5)
+expectRendered("JSX on one long line keeps its text as it is",
+               render(.dotfile, fixture("long.jsx", "const a=<div>before;after</div>;" + String(repeating: "f(1);", count: 1100))),
+               contains: ["<div>before;after</div>;f(1);"], lacks: ["line breaks added"])
 expectRendered("5 MB of Go on one line", render(.dotfile, fixture("bundle.go", bundle)),
                contains: ["function a", "more characters"], lacks: ["line breaks added"], within: 1.5)
 let manyLines = String(repeating: String(repeating: statement, count: 20) + "\n", count: 4000)
