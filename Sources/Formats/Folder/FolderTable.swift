@@ -26,11 +26,11 @@ final class FolderTable: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         }
     }
 
-    private(set) var items: [FolderItem]
+    private(set) var listing: FolderListing
     private var rows: [FolderRow] = []
 
     var showHidden = false {
-        didSet { rows = FolderRow.rows(items, showHidden: showHidden) }
+        didSet { rows = FolderRow.rows(listing, showHidden: showHidden) }
     }
 
     private let dates: DateFormatter = {
@@ -40,15 +40,15 @@ final class FolderTable: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         return f
     }()
 
-    init(items: [FolderItem]) {
-        self.items = items
-        rows = FolderRow.rows(items, showHidden: false)
+    init(listing: FolderListing) {
+        self.listing = listing
+        rows = FolderRow.rows(listing, showHidden: false)
     }
 
     /// Puts in subfolders whose contents have been read since.
     func update(_ opened: [Int: FolderItem]) {
-        for (index, item) in opened { items[index] = item }
-        rows = FolderRow.rows(items, showHidden: showHidden)
+        for (index, item) in opened { listing.items[index] = item }
+        rows = FolderRow.rows(listing, showHidden: showHidden)
     }
 
     /// "0 bytes" rather than ByteCountFormatter's "Zero KB", as in Finder.
@@ -67,9 +67,10 @@ final class FolderTable: NSObject, NSTableViewDataSource, NSTableViewDelegate {
             ?? FolderCell(id, withIcon: column == .name, alignRight: column == .size)
 
         guard case let .item(item, depth) = rows[row] else {
-            if case let .more(count) = rows[row], column == .name {
+            cell.toolTip = nil
+            if case let .more(count, depth) = rows[row], column == .name {
                 cell.show("\u{2026} \(count.formatted()) more item\(count == 1 ? "" : "s")",
-                          color: .tertiaryLabelColor, icon: nil, indent: 1)
+                          color: .tertiaryLabelColor, icon: nil, indent: depth)
             } else {
                 cell.show("", color: .labelColor, icon: nil, indent: 0)
             }

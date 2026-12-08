@@ -13,6 +13,9 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
     private let subtitle = NSTextField(labelWithString: "")
     private var pending: [Int: FolderItem] = [:]   // opened, not yet shown
     private var done = false                        // every subfolder has been read
+    private let stop = StopFlag()
+
+    deinit { stop.set() }
     private let hiddenToggle = PressCheckbox(checkboxWithTitle: "Show hidden files", target: nil, action: nil)
 
     override func loadView() {
@@ -24,21 +27,22 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
     /// read in the background and fill in as they arrive. On a cold iCloud
     /// folder that can take many seconds, which the panel should not wait for.
     func preparePreviewOfFile(at url: URL) async throws {
-        let items = try FolderItem.contents(of: url)   // unreadable: Quick Look shows the error
-        let table = FolderTable(items: items)
+        let listing = try FolderListing.read(url, cap: FolderListing.topCap)   // unreadable: Quick Look shows the error
+        let table = FolderTable(listing: listing)
         self.table = table
         build(url, table)
-        done = !items.contains { $0.isFolder }
+        done = !listing.items.contains { $0.isFolder }
         showSummary()
-        openSubfolders(items)
+        openSubfolders(listing.items)
     }
 
     private func openSubfolders(_ items: [FolderItem]) {
         let folders = items.indices.filter { items[$0].isFolder }
         guard !folders.isEmpty else { return }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, stop] in
             DispatchQueue.concurrentPerform(iterations: folders.count) { n in
-                let opened = items[folders[n]].opened()
+                if stop.isSet { return }
+                let opened = items[folders[n]].opened(stop: stop)
                 DispatchQueue.main.async { self?.arrived(opened, at: folders[n]) }
             }
             DispatchQueue.main.async { self?.done = true; self?.flush() }
@@ -63,12 +67,13 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
         showSummary()
     }
 
-    /// "23.86 GB · 115 items": the sizes the list shows, so one level deep,
-    /// and every item in the folder, hidden ones included.
+    /// "23.86 GB · 115 items": the files in the folder and in the subfolders
+    /// the list shows, so one level deep, and every item in the folder,
+    /// hidden ones included.
     private func showSummary() {
-        let items = table?.items ?? []
-        let total = FolderTable.format(items.reduce(Int64(0)) { $0 + ($1.size ?? 0) })
-        let count = "\(items.count.formatted()) item\(items.count == 1 ? "" : "s")"
+        let listing = table?.listing ?? FolderListing()
+        let total = FolderTable.format(listing.items.reduce(listing.size) { $0 + ($1.isFolder ? $1.size ?? 0 : 0) })
+        let count = "\(listing.count.formatted()) item\(listing.count == 1 ? "" : "s")"
         subtitle.stringValue = done ? "\(total) \u{00B7} \(count)" : "\(count) \u{00B7} reading subfolders\u{2026}"
     }
 

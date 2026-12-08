@@ -586,13 +586,14 @@ for wrong in ["", "not json", "[16]", "{\"fontSize\": \"16\"}", "{\"fontSize\": 
 print("Copied folder paths")
 
 /// What a shell makes of the escaped path: one argument, or more.
-func shellArguments(_ escaped: String) -> [String] {
+func shellArguments(_ escaped: String, shell path: String = "/bin/sh") -> [String] {
     let shell = Process()
-    shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+    shell.executableURL = URL(fileURLWithPath: path)
     shell.arguments = ["-c", "for a in " + escaped + "; do printf '%s\\0' \"$a\"; done"]
     let pipe = Pipe()
     shell.standardOutput = pipe
-    try? shell.run()
+    shell.standardError = FileHandle.nullDevice
+    do { try shell.run() } catch { return ["could not run \(path): \(error)"] }
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     shell.waitUntilExit()
     return String(decoding: data, as: UTF8.self).split(separator: "\0", omittingEmptySubsequences: false)
@@ -600,9 +601,55 @@ func shellArguments(_ escaped: String) -> [String] {
 }
 expect("a plain path is copied as Terminal does", CopyPathControl.shellEscaped("/Users/me/My Files") == "/Users/me/My\\ Files")
 for path in ["/Users/me/My Files", "/tmp/it's (1) $HOME `x` *", "/tmp/x\npwd", "/tmp/x\r\npwd", "/tmp/a\tb\u{7F}'c'",
-             "/tmp/caf\u{E9} \u{1F600}"] {
-    let arguments = shellArguments(CopyPathControl.shellEscaped(path))
-    expect("the shell reads \(path.debugDescription) back as one path", arguments == [path], arguments.debugDescription)
+             "/tmp/caf\u{E9} \u{1F600}", "/tmp/a \u{301}b", "/tmp/x;\u{200D}pwd", "/tmp/a'\u{200D}b c'\u{200D}",
+             "/tmp/*\u{FE0F}\u{20E3}", "/tmp/a`\u{301}", "/tmp/a>\u{200D}b", "/tmp/a'\u{301}\nb"] {
+    for shell in ["/bin/sh", "/bin/zsh"] {
+        let arguments = shellArguments(CopyPathControl.shellEscaped(path), shell: shell)
+        expect("\(shell) reads \(path.debugDescription) back as one path", arguments == [path], arguments.debugDescription)
+    }
+}
+
+// MARK: - folder listing
+
+print("Folder listing")
+
+let crowded = scratch.appendingPathComponent("crowded", isDirectory: true)
+try? FileManager.default.createDirectory(at: crowded.appendingPathComponent("sub"), withIntermediateDirectories: true)
+for n in 0..<30 {
+    FileManager.default.createFile(atPath: crowded.appendingPathComponent("sub/\(n < 20 ? "." : "")f\(100 + n)").path,
+                                   contents: Data(count: 10))
+}
+FileManager.default.createFile(atPath: crowded.appendingPathComponent("top.txt").path, contents: Data(count: 7))
+if let listing = try? FolderListing.read(crowded, cap: 5) {
+    expect("a folder listing counts its items and files", listing.count == 2 && listing.size == 7, "\(listing.count) \(listing.size)")
+    var opened = listing
+    opened.items = listing.items.map { $0.isFolder ? $0.opened(cap: 5) : $0 }
+    let sub = opened.items.first { $0.name == "sub" }
+    expect("a long subfolder keeps a few items and counts them all",
+           sub?.children.count == 10 && sub?.childCount == 30 && sub?.visibleChildCount == 10 && sub?.size == 300,
+           "\(String(describing: sub?.children.map { $0.name })) \(String(describing: sub?.size))")
+    func names(_ rows: [FolderRow]) -> [String] {
+        rows.map {
+            switch $0 {
+            case .item(let item, let depth): return String(repeating: " ", count: depth) + item.name
+            case .more(let count, let depth): return String(repeating: " ", count: depth) + "+\(count)"
+            }
+        }
+    }
+    expect("a long subfolder shows its first visible items and how many more",
+           names(FolderRow.rows(opened, showHidden: false, cap: 5)) == ["sub", " f120", " f121", " f122", " f123", " f124", " +5", "top.txt"],
+           "\(names(FolderRow.rows(opened, showHidden: false, cap: 5)))")
+    expect("with hidden files on it shows the first of all items",
+           names(FolderRow.rows(opened, showHidden: true, cap: 5)) == ["sub", " .f100", " .f101", " .f102", " .f103", " .f104", " +25", "top.txt"],
+           "\(names(FolderRow.rows(opened, showHidden: true, cap: 5)))")
+    expect("a long folder is cut at the top level too",
+           names(FolderRow.rows(listing, showHidden: false, topCap: 1)) == ["sub", "+1"],
+           "\(names(FolderRow.rows(listing, showHidden: false, topCap: 1)))")
+    let stopped = StopFlag()
+    stopped.set()
+    expect("a stopped read leaves the subfolder unread", listing.items.first { $0.isFolder }?.opened(stop: stopped).children.isEmpty == true)
+} else {
+    expect("a folder can be listed", false)
 }
 
 // MARK: - declared extensions

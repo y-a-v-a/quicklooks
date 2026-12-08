@@ -65,20 +65,27 @@ final class CopyPathControl: NSPathControl {
     }
 
     /// `/Users/me/My Files` becomes `/Users/me/My\ Files`, as Terminal does
-    /// for a dropped folder: every character outside a safe set gets a `\`.
+    /// for a dropped folder: every ASCII scalar outside a safe set gets a `\`.
+    /// Per scalar, not per Character: a space followed by a combining mark is
+    /// one Character that is not ASCII, and still a space to the shell.
     /// A `\` cannot keep a line break (`\` and a newline is a line
     /// continuation), so a path with a control character is put in single
     /// quotes instead, where every character stays literal.
     nonisolated static func shellEscaped(_ path: String) -> String {
         if path.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) {
-            return "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+            var quoted = String.UnicodeScalarView("'".unicodeScalars)
+            for s in path.unicodeScalars {
+                if s == "'" { quoted.append(contentsOf: "'\\''".unicodeScalars) } else { quoted.append(s) }
+            }
+            quoted.append("'")
+            return String(quoted)
         }
-        let safe = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+,:@%=")
-        var out = ""
-        for c in path {
-            if !safe.contains(c) && c.isASCII { out.append("\\") }
-            out.append(c)
+        let safe = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+,:@%=".unicodeScalars)
+        var out = String.UnicodeScalarView()
+        for s in path.unicodeScalars {
+            if s.isASCII && !safe.contains(s) { out.append("\\") }
+            out.append(s)
         }
-        return out
+        return String(out)
     }
 }
