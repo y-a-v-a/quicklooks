@@ -888,6 +888,41 @@ if let shown = try? MarkdownRenderer.render(url: nestedQuotes) {
 } else {
     expect("Markdown with nested quotes renders", false)
 }
+let quotedBlocks = fixture("quoted-blocks.md",
+                           "> before\n>\n> ---\n>\n> | a | b |\n> |---|---|\n> | 1 | 2 |\n>\n> after\n")
+if let shown = try? MarkdownRenderer.render(url: quotedBlocks) {
+    let whole = shown.string as NSString
+    let from = whole.range(of: "before").location, to = NSMaxRange(whole.range(of: "after"))
+    var outside: [String] = []
+    var tableCells = 0
+    if from != NSNotFound, to > from {
+        let quote = (shown.attribute(.paragraphStyle, at: from, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks.first
+        shown.enumerateAttribute(.paragraphStyle, in: NSRange(location: from, length: to - from)) { value, range, _ in
+            let blocks = (value as? NSParagraphStyle)?.textBlocks ?? []
+            if quote == nil || blocks.first !== quote { outside.append(whole.substring(with: range)) }
+            if blocks.last is NSTextTableBlock { tableCells += 1 }
+        }
+    } else {
+        outside = ["text not found"]
+    }
+    expect("Markdown rule and table in a quote stay in the quote's block", outside.isEmpty, "\(outside)")
+    expect("Markdown table in a quote keeps its cells", tableCells == 4, "\(tableCells) cells")
+
+    // AppKit throws while drawing a table it cannot place, which ends the run.
+    let storage = NSTextStorage(attributedString: shown)
+    let layout = MarkdownLayoutManager()
+    storage.addLayoutManager(layout)
+    let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
+    layout.addTextContainer(container)
+    let view = NSTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
+    layout.ensureLayout(for: container)
+    if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+    }
+    expect("Markdown table in a quote can be drawn", layout.usedRect(for: container).height > 0)
+} else {
+    expect("Markdown with a quoted rule and table renders", false)
+}
 expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
 
 let htmlCell = String(repeating: "<p>text</p>", count: 600)

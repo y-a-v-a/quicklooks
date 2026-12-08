@@ -55,7 +55,7 @@ private struct BlockWriter {
     let out: NSMutableAttributedString
     private var seenListItems: Set<Int> = []
     private var quoteBlocks: [Int: MarkdownBlock] = [:]
-    private var table: (id: Int, grid: NSTextTable, columns: [PresentationIntent.TableColumn])?
+    private var table: (id: Int, grid: NSTextTable, columns: [PresentationIntent.TableColumn], quotes: [NSTextBlock])?
     private var row = -1
     private var nextColumn = 0
     private var previousList: Int?
@@ -73,12 +73,6 @@ private struct BlockWriter {
             out.append(inline(text, font: MarkdownStyle.body, paragraph: MarkdownStyle.paragraph()))
             return
         }
-        if case .tableCell(let column) = kind {
-            cell(text, column: column, parts: parts)
-            return
-        }
-        closeTable()
-
         let quotes = parts.filter { $0.kind == .blockQuote }
         var blocks: [NSTextBlock] = []
         for q in quotes.reversed() {
@@ -90,6 +84,12 @@ private struct BlockWriter {
             quoteBlocks[q.identity] = block
             blocks.append(block)
         }
+        if case .tableCell(let column) = kind {
+            cell(text, column: column, parts: parts, quotes: blocks)
+            return
+        }
+        closeTable()
+
         let color = quotes.isEmpty ? MarkdownStyle.text : MarkdownStyle.secondary
         let indent = CGFloat(max(lists.count - 1, 0)) * 24
         let hanging: CGFloat = 24
@@ -126,7 +126,7 @@ private struct BlockWriter {
             if let marker { out.append(bullet(marker + "\t\n", style: itemStyle)) }
             out.append(NSAttributedString(string: "\n", attributes: [
                 .font: NSFont.systemFont(ofSize: 4),
-                .paragraphStyle: MarkdownStyle.paragraph(after: 14, blocks: [MarkdownBlock(.dottedRule)])
+                .paragraphStyle: MarkdownStyle.paragraph(after: 14, blocks: blocks + [MarkdownBlock(.dottedRule)])
             ]))
         default:
             if item != nil {
@@ -182,16 +182,19 @@ private struct BlockWriter {
 
     // MARK: tables
 
-    private mutating func cell(_ text: AttributedSubstring, column: Int, parts: [PresentationIntent.IntentType]) {
+    private mutating func cell(_ text: AttributedSubstring, column: Int, parts: [PresentationIntent.IntentType],
+                               quotes: [NSTextBlock]) {
         guard let tableIntent = parts.first(where: { if case .table = $0.kind { return true }; return false }),
               case .table(let columns) = tableIntent.kind else { return }
         if table?.id != tableIntent.identity {
             closeTable()
             let grid = NSTextTable()
             grid.numberOfColumns = columns.count
-            grid.collapsesBorders = true
+            // Drawing collapsed borders, AppKit takes every enclosing block for a
+            // table cell and throws on a quote block.
+            grid.collapsesBorders = quotes.isEmpty
             grid.hidesEmptyCells = false
-            table = (tableIntent.identity, grid, columns)
+            table = (tableIntent.identity, grid, columns, quotes)
             row = -1
         }
         var rowIndex = 0
@@ -223,7 +226,7 @@ private struct BlockWriter {
         case .right: alignment = .right
         default: alignment = .natural
         }
-        let style = MarkdownStyle.paragraph(after: 0, alignment: alignment, blocks: [block])
+        let style = MarkdownStyle.paragraph(after: 0, alignment: alignment, blocks: table.quotes + [block])
         let font = row == 0 ? NSFont.boldSystemFont(ofSize: MarkdownStyle.bodySize) : MarkdownStyle.body
         if let text {
             out.append(inline(text, font: font, paragraph: style))
@@ -234,12 +237,12 @@ private struct BlockWriter {
     }
 
     private mutating func closeTable() {
-        guard table != nil else { return }
+        guard let quotes = table?.quotes else { return }
         fillRow()
         table = nil
-        // Space after the grid; an empty paragraph outside any block.
+        // Space after the grid; an empty paragraph outside the table.
         out.append(NSAttributedString(string: "\n", attributes: [
-            .font: NSFont.systemFont(ofSize: 6), .paragraphStyle: MarkdownStyle.paragraph(after: 0)
+            .font: NSFont.systemFont(ofSize: 6), .paragraphStyle: MarkdownStyle.paragraph(after: 0, blocks: quotes)
         ]))
     }
 
