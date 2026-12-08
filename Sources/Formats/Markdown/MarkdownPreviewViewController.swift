@@ -41,7 +41,7 @@ final class PreviewViewController: TextPreviewController {
         rendered = [:]
         toggle.selectedSegment = Mode.preview.rawValue
         let text = try await text(for: .preview, of: url)
-        if self.request == request { display(text) }
+        if self.request == request, toggle.selectedSegment == Mode.preview.rawValue { display(text) }
     }
 
     @objc private func switchMode() {

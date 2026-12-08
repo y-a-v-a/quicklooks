@@ -817,6 +817,8 @@ let markdownSource = render(.markdownSource, markdownFile)
 expectRendered("Markdown source", markdownSource, contains: ["# Head", "**bold**", "```swift"])
 expectRun("Markdown source, heading", markdownSource, "[key*]  Head")
 expectRun("Markdown source, comment in a fence", markdownSource, "[comment] // note")
+expectRun("Markdown source, indented task list in a quote",
+          render(.markdownSource, fixture("quoted-task.md", ">   - [ ] nested task\n")), "[literal] - [ ] ")
 expectRendered("Markdown with a byte order mark and CRLF line ends",
                render(.markdown, fixture("bom.md", bom + Array("# Head\r\n\r\ntext\r\n".utf8))),
                contains: ["Head", "text"], lacks: ["\r", "\u{FEFF}", "#"])
@@ -900,6 +902,70 @@ if let shown = try? MarkdownRenderer.render(url: nestedQuotes) {
                && blocks(of: "back").first === blocks(of: "outer").first)
 } else {
     expect("Markdown with nested quotes renders", false)
+}
+/// Lays the text out and draws it, as the preview does. AppKit throws while
+/// drawing a table it cannot place, which ends the run.
+func drawnHeight(_ text: NSAttributedString) -> CGFloat {
+    let storage = NSTextStorage(attributedString: text)
+    let layout = MarkdownLayoutManager()
+    storage.addLayoutManager(layout)
+    let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
+    layout.addTextContainer(container)
+    let view = NSTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 800), textContainer: container)
+    layout.ensureLayout(for: container)
+    if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+    }
+    return layout.usedRect(for: container).height
+}
+
+let quotedBlocks = fixture("quoted-blocks.md",
+                           "> before\n>\n> ---\n>\n> | a | b |\n> |---|---|\n> | 1 | 2 |\n>\n> after\n")
+if let shown = try? MarkdownRenderer.render(url: quotedBlocks) {
+    let whole = shown.string as NSString
+    let from = whole.range(of: "before").location, to = NSMaxRange(whole.range(of: "after"))
+    var outside: [String] = []
+    var tableCells = 0
+    if from != NSNotFound, to > from {
+        let quote = (shown.attribute(.paragraphStyle, at: from, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks.first
+        shown.enumerateAttribute(.paragraphStyle, in: NSRange(location: from, length: to - from)) { value, range, _ in
+            let blocks = (value as? NSParagraphStyle)?.textBlocks ?? []
+            if quote == nil || blocks.first !== quote { outside.append(whole.substring(with: range)) }
+            if blocks.last is NSTextTableBlock { tableCells += 1 }
+        }
+    } else {
+        outside = ["text not found"]
+    }
+    expect("Markdown rule and table in a quote stay in the quote's block", outside.isEmpty, "\(outside)")
+    expect("Markdown table in a quote keeps its cells", tableCells == 4, "\(tableCells) cells")
+
+    expect("Markdown table in a quote can be drawn", drawnHeight(shown) > 0)
+} else {
+    expect("Markdown with a quoted rule and table renders", false)
+}
+let itemBlocks = fixture("item-blocks.md", "- | a | b |\n  |---|---|\n  | 1 | 2 |\n- item\n\n  ```\n  code\n  ```\n\n  ---\n\n  - deep\n\n    | c | d |\n    |---|---|\n    | 3 | 4 |\n\n> - quoted\n>\n>   | e | f |\n>   |---|---|\n>   | 5 | 6 |\n")
+if let shown = try? MarkdownRenderer.render(url: itemBlocks) {
+    let whole = shown.string as NSString
+    func leftMargins(at location: Int) -> [CGFloat] {
+        guard location != NSNotFound, location < whole.length else { return [] }
+        let blocks = (shown.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks ?? []
+        return blocks.map { $0.width(for: .margin, edge: .minX) }.filter { $0 > 0 }
+    }
+    expect("Markdown table that opens a list item keeps the marker",
+           shown.string.contains("\u{2022}\t\na\n"), String(reflecting: String(shown.string.prefix(60))))
+    let rule = whole.range(of: "\n\n", options: [], range: NSRange(location: whole.range(of: "code").location, length: 8))
+    let margins = [
+        leftMargins(at: whole.range(of: "a\n").location),
+        leftMargins(at: whole.range(of: "code").location),
+        rule.location == NSNotFound ? [] : leftMargins(at: rule.location + 1),
+        leftMargins(at: whole.range(of: "c\n").location),
+        leftMargins(at: whole.range(of: "e\n").location)
+    ]
+    expect("Markdown table, code and rule in a list item are indented to the item's text",
+           margins == [[24], [24], [24], [48], [24]], "\(margins)")
+    expect("Markdown blocks in list items can be drawn", drawnHeight(shown) > 0)
+} else {
+    expect("Markdown with blocks in list items renders", false)
 }
 expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
 

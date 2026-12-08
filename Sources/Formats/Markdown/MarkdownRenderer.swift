@@ -55,7 +55,7 @@ private struct BlockWriter {
     let out: NSMutableAttributedString
     private var seenListItems: Set<Int> = []
     private var quoteBlocks: [Int: MarkdownBlock] = [:]
-    private var table: (id: Int, grid: NSTextTable, columns: [PresentationIntent.TableColumn])?
+    private var table: (id: Int, grid: NSTextTable, columns: [PresentationIntent.TableColumn], around: [NSTextBlock])?
     private var row = -1
     private var nextColumn = 0
     private var previousList: Int?
@@ -73,12 +73,6 @@ private struct BlockWriter {
             out.append(inline(text, font: MarkdownStyle.body, paragraph: MarkdownStyle.paragraph()))
             return
         }
-        if case .tableCell(let column) = kind {
-            cell(text, column: column, parts: parts)
-            return
-        }
-        closeTable()
-
         let quotes = parts.filter { $0.kind == .blockQuote }
         var blocks: [NSTextBlock] = []
         for q in quotes.reversed() {
@@ -104,6 +98,26 @@ private struct BlockWriter {
         }
         let itemStyle = MarkdownStyle.paragraph(indent: indent, hanging: hanging, after: 6, blocks: blocks)
 
+        // A table, code block or rule in a list item starts where the item's
+        // text does: an unseen block around it holds that margin.
+        var boxed = blocks
+        if item != nil {
+            let inset = NSTextBlock()
+            inset.setValue(100, type: .percentageValueType, for: .width)
+            inset.setWidth(indent + hanging, type: .absoluteValueType, for: .margin, edge: .minX)
+            boxed.append(inset)
+        }
+
+        if case .tableCell(let column) = kind {
+            if let marker {
+                closeTable()
+                out.append(bullet(marker + "\t\n", style: itemStyle))
+            }
+            cell(text, column: column, parts: parts, around: boxed)
+            return
+        }
+        closeTable()
+
         switch kind {
         case .header(let level):
             let rule: [NSTextBlock] = level <= 2 ? [MarkdownBlock(.dottedRule, marginBelow: 18)] : []
@@ -119,14 +133,14 @@ private struct BlockWriter {
             let box = MarkdownBlock(.fill(MarkdownStyle.codeFill), padding: 18, marginBelow: 16)
             let block = MarkdownCode.highlight(code + "\n", language: language)
             block.addAttribute(.paragraphStyle, value: MarkdownStyle.paragraph(
-                indent: indent, after: 0, lineSpacing: 3, blocks: blocks + [box]),
+                after: 0, lineSpacing: 3, blocks: boxed + [box]),
                 range: NSRange(location: 0, length: block.length))
             out.append(block)
         case .thematicBreak:
             if let marker { out.append(bullet(marker + "\t\n", style: itemStyle)) }
             out.append(NSAttributedString(string: "\n", attributes: [
                 .font: NSFont.systemFont(ofSize: 4),
-                .paragraphStyle: MarkdownStyle.paragraph(after: 14, blocks: [MarkdownBlock(.dottedRule)])
+                .paragraphStyle: MarkdownStyle.paragraph(after: 14, blocks: boxed + [MarkdownBlock(.dottedRule)])
             ]))
         default:
             if item != nil {
@@ -182,16 +196,19 @@ private struct BlockWriter {
 
     // MARK: tables
 
-    private mutating func cell(_ text: AttributedSubstring, column: Int, parts: [PresentationIntent.IntentType]) {
+    private mutating func cell(_ text: AttributedSubstring, column: Int, parts: [PresentationIntent.IntentType],
+                               around: [NSTextBlock]) {
         guard let tableIntent = parts.first(where: { if case .table = $0.kind { return true }; return false }),
               case .table(let columns) = tableIntent.kind else { return }
         if table?.id != tableIntent.identity {
             closeTable()
             let grid = NSTextTable()
             grid.numberOfColumns = columns.count
-            grid.collapsesBorders = true
+            // Drawing collapsed borders, AppKit takes every enclosing block for a
+            // table cell and throws on any other kind.
+            grid.collapsesBorders = around.isEmpty
             grid.hidesEmptyCells = false
-            table = (tableIntent.identity, grid, columns)
+            table = (tableIntent.identity, grid, columns, around)
             row = -1
         }
         var rowIndex = 0
@@ -223,7 +240,7 @@ private struct BlockWriter {
         case .right: alignment = .right
         default: alignment = .natural
         }
-        let style = MarkdownStyle.paragraph(after: 0, alignment: alignment, blocks: [block])
+        let style = MarkdownStyle.paragraph(after: 0, alignment: alignment, blocks: table.around + [block])
         let font = row == 0 ? NSFont.boldSystemFont(ofSize: MarkdownStyle.bodySize) : MarkdownStyle.body
         if let text {
             out.append(inline(text, font: font, paragraph: style))
@@ -234,12 +251,12 @@ private struct BlockWriter {
     }
 
     private mutating func closeTable() {
-        guard table != nil else { return }
+        guard let around = table?.around else { return }
         fillRow()
         table = nil
-        // Space after the grid; an empty paragraph outside any block.
+        // Space after the grid; an empty paragraph outside the table.
         out.append(NSAttributedString(string: "\n", attributes: [
-            .font: NSFont.systemFont(ofSize: 6), .paragraphStyle: MarkdownStyle.paragraph(after: 0)
+            .font: NSFont.systemFont(ofSize: 6), .paragraphStyle: MarkdownStyle.paragraph(after: 0, blocks: around)
         ]))
     }
 
