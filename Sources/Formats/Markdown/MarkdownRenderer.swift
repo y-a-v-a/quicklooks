@@ -10,6 +10,10 @@ import AppKit
 /// handled here: YAML front matter, task-list boxes and empty table cells.
 enum MarkdownRenderer {
 
+    /// Long lines are not cut as TextSource cuts them for the line-based
+    /// previewers: this text wraps, and a wrapped paragraph of 2 MB is laid
+    /// out as fast as 2 MB of short ones (0.6 s, measured). `maxBytes` is
+    /// the bound.
     static func render(url: URL, maxBytes: Int = 2 << 20) throws -> NSAttributedString {
         let text = try TextSource.read(url, maxBytes: maxBytes, maxLines: .max)
         let source = text.lines.joined(separator: "\n")
