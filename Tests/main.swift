@@ -819,8 +819,10 @@ expectRendered("minified JavaScript with a hashbang and HTML-like comments",
                contains: ["#!/usr/bin/env node --title=a;b\n", "<!-- a;{b}\n", "--> c;{d}\n"])
 expectRendered("minified JavaScript with a division after an object or function expression",
                render(.dotfile, fixture("braces.cjs", "const q={}/2;const r=/a{1,3}/;const p={a:1}/2;const o=/b{2}/;"
-                                        + "const n=function(){}/2;const m=/c{3}/;if(a){b()}/d{4}/.test(c);" + calls)),
-               contains: ["const r=/a{1,3}/;\n", "const o=/b{2}/;\n", "const m=/c{3}/;\n", "/d{4}/.test(c);\n"])
+                                        + "const n=function(){}/2;const m=/c{3}/;if(a){b()}/d{4}/.test(c);"
+                                        + "const l=async function(){}/2;const k=/e{5}/;" + calls)),
+               contains: ["const r=/a{1,3}/;\n", "const o=/b{2}/;\n", "const m=/c{3}/;\n", "/d{4}/.test(c);\n",
+                          "const k=/e{5}/;\n"])
 expectRendered("minified JavaScript with a regex after for-of",
                render(.dotfile, fixture("forof.cjs", "for(const x of /a{1,3}/.exec(\"aaa\"))f(x);var of=4,z=of/2;var y=/b{2}/;" + calls)),
                contains: ["for(const x of /a{1,3}/.exec(\"aaa\"))f(x);\n", "var y=/b{2}/;\n"])

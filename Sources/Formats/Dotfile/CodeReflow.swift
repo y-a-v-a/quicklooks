@@ -146,6 +146,7 @@ enum CodeReflow {
             var block = true            // a `{` here opens a block, not an object literal
             var braces: [Bool] = []     // the open braces; true where the `}` ends an expression
             var functionParens: Int?    // the open parens at a function expression whose body is still to come
+            var asyncExpression = false // the last token was an `async` where an expression starts
         }
 
         let c: [Unicode.Scalar]
@@ -180,7 +181,7 @@ enum CodeReflow {
                 return end
             }
 
-            var end = i + 1, regex = true, word = "", afterDot = false, block = false
+            var end = i + 1, regex = true, word = "", afterDot = false, block = false, asyncExpression = false
             switch ch {
             case "\"", "'":
                 end = endOfString(from: i)
@@ -230,7 +231,8 @@ enum CodeReflow {
                         if end - i <= 10, "a"..."z" ~= ch { word = String(String.UnicodeScalarView(c[i..<end])) }
                         regex = regexAfterWords.contains(word) || word == "of" && s.parens.last == true && !s.regex
                         block = word == "else" || word == "do"
-                        if word == "function", s.regex, !s.block { s.functionParens = s.parens.count }
+                        asyncExpression = word == "async" && s.regex && !s.block
+                        if word == "function", s.regex && !s.block || s.asyncExpression { s.functionParens = s.parens.count }
                     }
                 }
             }
@@ -239,6 +241,7 @@ enum CodeReflow {
             s.word = word
             s.afterDot = afterDot
             s.block = block
+            s.asyncExpression = asyncExpression
             return end
         }
 
