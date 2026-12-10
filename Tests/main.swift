@@ -25,6 +25,7 @@ import zlib
 
 enum Kind: String {
     case yaml, ini, json, jsonl, dockerfile, dotfile, sqlite, plist, xml, archive, classfile, impex, log, font
+    case markdown, markdownSource
     case archiveQuick
 
     /// The previewer macOS routes a file to, by the types build-quicklooks.sh claims.
@@ -43,6 +44,7 @@ enum Kind: String {
         case "impex": return .impex
         case "log": return .log
         case "woff", "woff2": return .font
+        case "md", "markdown": return .markdown
         default: return .dotfile
         }
     }
@@ -64,6 +66,8 @@ enum Kind: String {
         case .impex: return try ImpexRenderer.render(url: url)
         case .log: return try LogRenderer.render(url: url)
         case .font: return try FontRenderer.render(url: url)
+        case .markdown: return try MarkdownRenderer.render(url: url)
+        case .markdownSource: return try MarkdownSourceRenderer.render(url: url)
         }
     }
 }
@@ -792,6 +796,235 @@ expectRendered("XML with a text node of 100,000 characters",
                render(.xml, fixture("longtext.xml", "<a>\n<b>" + String(repeating: "t", count: 100_000) + "</b>\n</a>\n")),
                contains: ["more characters", "</a>"], within: 1.5)
 
+let markdown = "---\ntitle: T\n---\n# Head\n\nSome **bold** text.\n\n```swift\nlet n = 42 // note\n```\n"
+let markdownFile = fixture("doc.md", markdown)
+expectRendered("Markdown preview", render(.markdown, markdownFile),
+               contains: ["title: T", "Head", "Some bold text.", "let n = 42 // note"], lacks: ["**", "```"])
+let markdownSource = render(.markdownSource, markdownFile)
+expectRendered("Markdown source", markdownSource, contains: ["# Head", "**bold**", "```swift"])
+expectRun("Markdown source, heading", markdownSource, "[key*]  Head")
+expectRun("Markdown source, comment in a fence", markdownSource, "[comment] // note")
+expectRun("Markdown source, indented task list in a quote",
+          render(.markdownSource, fixture("quoted-task.md", ">   - [ ] nested task\n")), "[literal] - [ ] ")
+expectRendered("Markdown with a byte order mark and CRLF line ends",
+               render(.markdown, fixture("bom.md", bom + Array("# Head\r\n\r\ntext\r\n".utf8))),
+               contains: ["Head", "text"], lacks: ["\r", "\u{FEFF}", "#"])
+expectRendered("Markdown source with one long line",
+               render(.markdownSource, fixture("long.md", String(repeating: "word ", count: 40_000) + "\n")),
+               contains: ["more characters"], within: 2)
+for (name, opener) in [("brackets", "[ "), ("link starts without an end", "[a]( "), ("tags", "<a "),
+                       ("backticks of growing length", "x"), ("emphasis", "**a b"), ("images", "![")] {
+    let line = opener == "x"
+        ? (1...250).map { String(repeating: "`", count: $0) + "a " }.joined()
+        : String(repeating: opener, count: 30_000)
+    expectRendered("Markdown source with a line of unmatched \(name)",
+                   render(.markdownSource, fixture("unmatched.md", line + "\n")),
+                   contains: ["more characters"], within: 2)
+}
+let ticks = String(repeating: "`", count: 150_000)
+let shorterTicks = "x" + ticks + "a" + String(ticks.dropLast()) + "a" + String(repeating: "b", count: 60_000)
+let manyTicks = "x" + (1...1_000).map { String(repeating: "`", count: $0) + "a" }.joined()
+    + String(repeating: "b", count: 1_500_000)
+let runLines: [(String, String)] = [
+    ("one run of asterisks", "x" + String(repeating: "*", count: 300_000)),
+    ("one run of underscores", " " + String(repeating: "_", count: 300_000)),
+    ("one run of tildes", "x" + String(repeating: "~", count: 300_000)),
+    ("a backtick run and one a backtick shorter", shorterTicks),
+    ("backtick runs of 1,000 lengths before a long tail", manyTicks)
+]
+for (name, line) in runLines {
+    expectRendered("Markdown source with \(name)", render(.markdownSource, fixture("runs.md", line + "\n")),
+                   contains: ["more characters"], within: 2)
+}
+let codeSpans = render(.markdownSource, fixture("spans.md", "a ``b ` c`` d ```e`` f\n"))
+expectRun("Markdown source, code span closed by a run of the same length", codeSpans, "[string] ``b ` c``")
+expectRendered("Markdown source, backticks without a run of the same length stay plain", codeSpans,
+               contains: [" d ```e`` f"])
+let commentedFence = render(.markdownSource, fixture("commented-fence.md", "<!--\n~~~swift\n-->\n# After\n"))
+expectRun("Markdown source, a fence opener inside an HTML comment stays comment", commentedFence, "[comment] ~~~swift")
+expectRun("Markdown source, a heading after such a comment is a heading again", commentedFence, "[key*]  After")
+let commentedBlocks = render(.markdownSource, fixture("commented-blocks.md", "<!--\n---\n- item\n> quote\n# no\n--> text\n"))
+for line in ["---", "- item", "> quote", "# no", "-->"] {
+    expectRun("Markdown source, \(line) inside an HTML comment is comment", commentedBlocks, "[comment] " + line)
+}
+expect("Markdown keeps two hard breaks in a row",
+       (try? MarkdownRenderer.render(url: fixture("breaks.md", "a\\\n\\\nb\n")))?.string.contains("a\u{2028}\u{2028}b") == true)
+if let tasks = try? MarkdownRenderer.render(url: fixture("tasks.md", "- [x] done\n- \\[x] escaped\n- **[x]** bold\n- *[ ] slanted*\n> 1. [ ] quoted\n")).string {
+    expect("Markdown task markers become boxes", tasks.contains("\u{2611}\tdone") && tasks.contains("\u{2610}\tquoted"), tasks)
+    expect("Markdown keeps an escaped or emphasized [x] as text",
+           tasks.contains("[x] escaped") && tasks.contains("[x] bold") && tasks.contains("[ ] slanted"), tasks)
+}
+let longMarkdown = fixture("long.md", "first\n\nsecond\n\nthird\n")
+expect("Markdown cut at its byte limit ends in the remainder note",
+       (try? MarkdownRenderer.render(url: longMarkdown, maxBytes: 10))?.string.hasSuffix("remainder not shown\n") == true)
+expect("Markdown read whole has no remainder note",
+       (try? MarkdownRenderer.render(url: longMarkdown))?.string.contains("remainder not shown") == false)
+let itemFence = render(.markdownSource, fixture("item-fence.md", "- ```swift\n  let a = 1\n  ```\n# After\n\n> ~~~\n> quoted\n> ~~~\n## Then\n\n~~~\n> ~~~\nstill code\n~~~\n"))
+expectRun("Markdown source, a fence on a list item\u{27}s first line has its language", itemFence, "[tag] swift")
+expectRun("Markdown source, a heading after a fence in a list item is a heading", itemFence, "[key*]  After")
+expectRun("Markdown source, a fence in a quote closes at its quoted closer", itemFence, "[key*]  Then")
+expectRun("Markdown source, a quoted closer does not close a fence outside a quote", itemFence, "[string] still code")
+let sameAsPreview = render(.markdownSource, fixture("code-lines.md", "    ~~~\n    indented\n\n# One\n\n> ~~~\n> > ~~~\n> quoted\n> ~~~\n\n# Two\n\n1. item\n\n   ```\n   in item\n   ```\n# Three\n\n```\nunclosed\n# code\n"))
+for title in ["One", "Two", "Three"] {
+    expectRun("Markdown source, heading \(title) after a code block is a heading", sameAsPreview, "[key*]  " + title)
+}
+expectRun("Markdown source, a fence indented four columns is an indented code block", sameAsPreview, "[string]     ~~~")
+expectRun("Markdown source, a deeper quoted fence line is code in a quoted fence", sameAsPreview, "[string] > > ~~~")
+expectRun("Markdown source, an unclosed fence is code to the end", sameAsPreview, "[string] # code")
+let openingRule = render(.markdownSource, fixture("opening-rule.md", "---\n# Title\nkey: value\n"))
+expectRun("Markdown source, a first-line rule with no closing line is not front matter", openingRule, "[key*]  Title")
+let codeSpanLine = render(.markdownSource, fixture("code-span-line.md", "```hello```\n# After\n\n~~~a`b\ncode\n~~~\n"))
+expectRun("Markdown source, a backtick run with backticks after it is a code span", codeSpanLine, "[string] ```hello```")
+expectRun("Markdown source, a heading after such a code span is a heading", codeSpanLine, "[key*]  After")
+expectRun("Markdown source, a tilde fence may have a backtick in its tag", codeSpanLine, "[string] code")
+let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
+expectRendered("Markdown source keeps a fence header as written", fences,
+               contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
+expectRun("Markdown source, language of a fence with trailing blanks", fences, "[tag] swift")
+let listBlocks = render(.markdown, fixture("listblocks.md",
+    "1. # First\n\n   more\n2. # Second\n3. ```\n   code\n   ```\n\n   after\n4. plain\n"))
+expectRendered("Markdown list items that start with a heading or a code block keep their marker", listBlocks,
+               contains: ["1.\tFirst\n", "\tmore\n", "2.\tSecond\n", "3.\t\ncode\n", "\tafter\n", "4.\tplain\n"],
+               lacks: ["1.\tmore", "3.\tafter"])
+let linksFile = fixture("links.md", "[guide](docs/guide.md) [site](https://example.com/a)\n\n> # Quoted\n>\n> text\n")
+if let shown = try? MarkdownRenderer.render(url: linksFile) {
+    let whole = shown.string as NSString
+    func attribute(_ key: NSAttributedString.Key, of word: String) -> Any? {
+        let range = whole.range(of: word)
+        return range.location == NSNotFound ? nil : shown.attribute(key, at: range.location, effectiveRange: nil)
+    }
+    func blocks(of word: String) -> [NSTextBlock] {
+        (attribute(.paragraphStyle, of: word) as? NSParagraphStyle)?.textBlocks ?? []
+    }
+    let sibling = linksFile.deletingLastPathComponent().appendingPathComponent("docs/guide.md")
+    expect("Markdown relative link points next to the previewed file",
+           (attribute(.link, of: "guide") as? URL)?.standardizedFileURL.path == sibling.standardizedFileURL.path,
+           String(describing: attribute(.link, of: "guide")))
+    expect("Markdown absolute link is kept",
+           (attribute(.link, of: "site") as? URL)?.absoluteString == "https://example.com/a")
+    expect("Markdown heading in a quote sits in the quote's block",
+           blocks(of: "Quoted").first != nil && blocks(of: "Quoted").first === blocks(of: "text").first,
+           "\(blocks(of: "Quoted").count) blocks")
+} else {
+    expect("Markdown with links renders", false)
+}
+let nestedQuotes = fixture("nested-quotes.md", "> outer\n>\n> > inner\n> >\n> > > deepest\n>\n> back\n")
+if let shown = try? MarkdownRenderer.render(url: nestedQuotes) {
+    let whole = shown.string as NSString
+    func blocks(of word: String) -> [NSTextBlock] {
+        let range = whole.range(of: word)
+        guard range.location != NSNotFound else { return [] }
+        return (shown.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks ?? []
+    }
+    let depths = ["outer", "inner", "deepest", "back"].map { blocks(of: $0).count }
+    expect("Markdown nested quotes keep one block per level", depths == [1, 2, 3, 1], "\(depths)")
+    expect("Markdown nested quote sits inside the outer quote's block",
+           blocks(of: "outer").first != nil
+               && blocks(of: "inner").first === blocks(of: "outer").first
+               && blocks(of: "deepest").first === blocks(of: "outer").first
+               && blocks(of: "deepest").dropFirst().first === blocks(of: "inner").last
+               && blocks(of: "back").first === blocks(of: "outer").first)
+} else {
+    expect("Markdown with nested quotes renders", false)
+}
+/// Lays the text out and draws it, as the preview does. AppKit throws while
+/// drawing a table it cannot place, which ends the run.
+func drawnHeight(_ text: NSAttributedString) -> CGFloat {
+    let storage = NSTextStorage(attributedString: text)
+    let layout = MarkdownLayoutManager()
+    storage.addLayoutManager(layout)
+    let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
+    layout.addTextContainer(container)
+    let view = NSTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 800), textContainer: container)
+    layout.ensureLayout(for: container)
+    if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+    }
+    return layout.usedRect(for: container).height
+}
+
+let quotedBlocks = fixture("quoted-blocks.md",
+                           "> before\n>\n> ---\n>\n> | a | b |\n> |---|---|\n> | 1 | 2 |\n>\n> after\n")
+if let shown = try? MarkdownRenderer.render(url: quotedBlocks) {
+    let whole = shown.string as NSString
+    let from = whole.range(of: "before").location, to = NSMaxRange(whole.range(of: "after"))
+    var outside: [String] = []
+    var tableCells = 0
+    if from != NSNotFound, to > from {
+        let quote = (shown.attribute(.paragraphStyle, at: from, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks.first
+        shown.enumerateAttribute(.paragraphStyle, in: NSRange(location: from, length: to - from)) { value, range, _ in
+            let blocks = (value as? NSParagraphStyle)?.textBlocks ?? []
+            if quote == nil || blocks.first !== quote { outside.append(whole.substring(with: range)) }
+            if blocks.last is NSTextTableBlock { tableCells += 1 }
+        }
+    } else {
+        outside = ["text not found"]
+    }
+    expect("Markdown rule and table in a quote stay in the quote's block", outside.isEmpty, "\(outside)")
+    expect("Markdown table in a quote keeps its cells", tableCells == 4, "\(tableCells) cells")
+
+    expect("Markdown table in a quote can be drawn", drawnHeight(shown) > 0)
+} else {
+    expect("Markdown with a quoted rule and table renders", false)
+}
+let itemBlocks = fixture("item-blocks.md", "- | a | b |\n  |---|---|\n  | 1 | 2 |\n- item\n\n  ```\n  code\n  ```\n\n  ---\n\n  - deep\n\n    | c | d |\n    |---|---|\n    | 3 | 4 |\n\n> - quoted\n>\n>   | e | f |\n>   |---|---|\n>   | 5 | 6 |\n")
+if let shown = try? MarkdownRenderer.render(url: itemBlocks) {
+    let whole = shown.string as NSString
+    func leftMargins(at location: Int) -> [CGFloat] {
+        guard location != NSNotFound, location < whole.length else { return [] }
+        let blocks = (shown.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks ?? []
+        return blocks.map { $0.width(for: .margin, edge: .minX) }.filter { $0 > 0 }
+    }
+    expect("Markdown table that opens a list item keeps the marker",
+           shown.string.contains("\u{2022}\t\na\n"), String(reflecting: String(shown.string.prefix(60))))
+    let rule = whole.range(of: "\n\n", options: [], range: NSRange(location: whole.range(of: "code").location, length: 8))
+    let margins = [
+        leftMargins(at: whole.range(of: "a\n").location),
+        leftMargins(at: whole.range(of: "code").location),
+        rule.location == NSNotFound ? [] : leftMargins(at: rule.location + 1),
+        leftMargins(at: whole.range(of: "c\n").location),
+        leftMargins(at: whole.range(of: "e\n").location)
+    ]
+    expect("Markdown table, code and rule in a list item are indented to the item's text",
+           margins == [[24], [24], [24], [48], [24]], "\(margins)")
+    expect("Markdown blocks in list items can be drawn", drawnHeight(shown) > 0)
+} else {
+    expect("Markdown with blocks in list items renders", false)
+}
+let quoteOrder = fixture("quote-order.md", "- > inner\n\n> - outer\n\n1. first\n\n   > second\n   >\n   > - third\n")
+if let shown = try? MarkdownRenderer.render(url: quoteOrder) {
+    let whole = shown.string as NSString
+    func quoteMargins(at location: Int) -> [CGFloat] {
+        guard location != NSNotFound, location < whole.length else { return [-1] }
+        let blocks = (shown.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks ?? []
+        return blocks.filter { $0 is MarkdownBlock }.map { $0.width(for: .margin, edge: .minX) }
+    }
+    let margins = [
+        quoteMargins(at: whole.range(of: "\u{2022}").location),
+        quoteMargins(at: whole.range(of: "inner").location),
+        quoteMargins(at: whole.range(of: "outer").location - 1),
+        quoteMargins(at: whole.range(of: "outer").location),
+        quoteMargins(at: whole.range(of: "1.").location),
+        quoteMargins(at: whole.range(of: "second").location),
+        quoteMargins(at: whole.range(of: "third").location)
+    ]
+    expect("Markdown quote in a list item starts at the item's text, quote around a list holds the marker",
+           margins == [[], [24], [0], [0], [], [24], [24]], "\(margins) \(String(reflecting: shown.string))")
+    expect("Markdown quotes in list items can be drawn", drawnHeight(shown) > 0)
+} else {
+    expect("Markdown with quotes in list items renders", false)
+}
+let leadingSublist = fixture("leading-sublist.md", "1. - child\n2. sibling\n\n- 1. > deep\n\n* * * x\n")
+if let shown = try? MarkdownRenderer.render(url: leadingSublist) {
+    let lines = shown.string.split(separator: "\n").dropFirst().map { $0.replacingOccurrences(of: "\t", with: " ") }
+    expect("Markdown list item that opens with a sublist keeps its own marker",
+           lines == ["1. ", "\u{25E6} child", "2. sibling", "\u{2022} ", "1. ", "deep", "\u{2022} ", "\u{25E6} ", "\u{25AA} x"], "\(lines)")
+    expect("Markdown list items that open with a sublist can be drawn", drawnHeight(shown) > 0)
+} else {
+    expect("Markdown with a leading sublist renders", false)
+}
+expect("Markdown with a NUL byte is not text", render(.markdown, fixture("nul.md", [0x23, 0x20, 0x00, 0x41])).threw)
+
 let htmlCell = String(repeating: "<p>text</p>", count: 600)
 expectRendered("ImpEx with HTML in a long cell",
                render(.impex, fixture("html.impex", "INSERT_UPDATE Product;code[unique=true];description\n;p1;\(htmlCell)\n")),
@@ -806,16 +1039,21 @@ let damagedFiles = onlyDamaged
     ? try FileManager.default.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)
         .filter { !skipped.contains($0.lastPathComponent) }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     : sampleFiles
-for sample in damagedFiles {
-    let name = sample.lastPathComponent
-    let outcome = child(["fuzz", Kind.of(sample).rawValue, sample.path, String(seed), String(iterations), scratch.path],
+let damagedKinds = damagedFiles.flatMap { sample -> [(URL, Kind)] in
+    let kind = Kind.of(sample)
+    return kind == .markdown ? [(sample, .markdown), (sample, .markdownSource)] : [(sample, kind)]
+}
+for (sample, kind) in damagedKinds {
+    let name = sample.lastPathComponent + (kind == .markdownSource ? ", source" : "")
+    let outcome = child(["fuzz", kind.rawValue, sample.path, String(seed), String(iterations), scratch.path],
                         timeout: max(120, Double(iterations)))
     let last = outcome.output.split(separator: "\n").last.map(String.init) ?? "?"
     if outcome.crashed || outcome.timedOut || outcome.status != 0 {
         let iteration = last == "SLOW" ? outcome.output.split(separator: "\n").dropLast().last.map(String.init) ?? "?" : last
         expect("damaged \(name)", false,
                "\(last == "SLOW" ? "took over 4 s" : outcome.summary) at iteration \(iteration); rebuild it with: "
-               + "build/qltest mutate samples/\(name) \(seed) \(iteration) /tmp/\(name)")
+               + "build/qltest mutate samples/\(sample.lastPathComponent) \(seed) \(iteration) "
+               + "/tmp/\(sample.lastPathComponent)")
     } else {
         expect("damaged \(name)", true)
     }

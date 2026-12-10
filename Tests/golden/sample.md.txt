@@ -1,0 +1,157 @@
+[punct] sample.md
+[dim]   •  79 lines  •  1 KB\n\n
+[punct~] title: Sample Markdown\ntags: [quicklook, markdown]\n
+[plain~] Markdown sample
+[?~] \n
+[plain~] Covers every element the previewer styles. Text with 
+[plain~] bold
+[plain~] , 
+[plain~] italic
+[plain~] , 
+[plain~] both
+[plain~] , 
+[plain~] strikethrough
+[plain~] , 
+[?~]  inline code 
+[plain~]  and a 
+[plain~] link
+[plain~] . A line ending in two spaces breaks without a new paragraph.
+[?~] \n
+[plain~] Code
+[?~] \n
+[plain~] Fix in 
+[?~]  @theme inline 
+[plain~] : 
+[?~]  --font-sans: var(--font-sans) 
+[plain~]  is circular.
+[?~] \n
+[?~] --color-gain: var(--gain);\n--color-loss: var(--loss);\n
+[?~] // Keywords, strings, numbers and comments, coloured per language.
+[?~] \n
+[?~] func
+[?~]  greet(_ name: String) -> String {\n    
+[?~] let
+[?~]  count = 
+[?~] 42
+[?~] \n    
+[?~] return
+[?~]  
+[?~] "Hello, \\(name)! \\(count)"
+[?~] \n}\n
+[?~] def
+[?~]  total(items):  
+[?~] # a comment
+[?~] \n    
+[?~] return
+[?~]  sum(i.price 
+[?~] for
+[?~]  i 
+[?~] in
+[?~]  items 
+[?~] if
+[?~]  i 
+[?~] is
+[?~]  
+[?~] not
+[?~]  
+[?~] None
+[?~] )\n
+[?~] export
+[?~]  
+[?~] PATH
+[?~] =
+[?~] "$HOME/bin:$PATH"
+[?~] \n
+[?~] for
+[?~]  f 
+[?~] in
+[?~]  *.md; 
+[?~] do
+[?~]  echo 
+[?~] "$f"
+[?~] ; 
+[?~] done
+[?~] \n
+[?~] { 
+[?~] "name"
+[?~] : 
+[?~] "quicklooks"
+[?~] , 
+[?~] "version"
+[?~] : 
+[?~] 1
+[?~] , 
+[?~] "private"
+[?~] : 
+[?~] true
+[?~]  }\n
+[?~] No language tag: plain green.\n
+[plain~] Lists
+[?~] \n
+[punct~] •	
+[plain~] First item
+[?~] \n
+[punct~] •	
+[plain~] Second item with 
+[?~]  code 
+[?~] \n
+[punct~] ◦	
+[plain~] Nested item
+[?~] \n
+[punct~] ▪	
+[plain~] Deeper still
+[?~] \n
+[punct~] ☐	
+[plain~] Open task
+[?~] \n
+[punct~] ☑	
+[plain~] Done task
+[?~] \n
+[punct~] 1.	
+[plain~] One
+[?~] \n
+[punct~] 2.	
+[plain~] Two
+[?~] \n
+[punct~] 1.	
+[plain~] Two point one
+[?~] \n
+[punct~] A quote, with 
+[punct~] bold
+[punct~]  inside.
+[?~] \n
+[punct~] A second paragraph in the same quote.
+[?~] \n
+[plain~] Table
+[?~] \n
+[plain~] Left
+[?~] \n
+[plain~] Center
+[?~] \n
+[plain~] Right
+[?~] \n
+[plain~] a
+[?~] \n
+[plain~] b
+[?~] \n
+[plain~] 1
+[?~] \n
+[?~] \n
+[plain~] empty
+[?~] \n
+[plain~] 22
+[?~] \n
+[?~]  x 
+[?~] \n
+[plain~] y
+[?~] \n
+[plain~] 333
+[?~] \n
+[?~] \n
+[?~] \n
+[punct~] 🖼︎ An image's alt text
+[?~] \n
+[punct~] <details>raw HTML is shown as source</details>
+[?~] \n
+[plain~] Heading six
+[?~] \n
