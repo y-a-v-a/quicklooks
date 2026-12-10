@@ -832,6 +832,9 @@ let blankLines: String = String(repeating: "{", count: 1000) + longComment + Str
 expectRendered("JavaScript with deep nesting and a million blank lines",
                render(.dotfile, fixture("blank.cjs", blankLines)),
                contains: ["x();"], within: 2)
+expectRendered("minified JavaScript with a regex on the line after debugger, break or continue",
+               render(.dotfile, fixture("asi.cjs", "debugger\n/a{1,3}/.test(\"aaa\");for(;;){if(a)break\n/b{2}/.test(b);if(c)continue\n/c{3}/.test(c)}" + calls)),
+               contains: ["/a{1,3}/.test(\"aaa\");\n", "/b{2}/.test(b);\n", "/c{3}/.test(c)\n"])
 expectRendered("minified JavaScript with an escaped name",
                render(.dotfile, fixture("escaped.cjs", "var \\u{61}bc=1;" + calls)),
                contains: ["var \\u{61}bc=1;\n"])

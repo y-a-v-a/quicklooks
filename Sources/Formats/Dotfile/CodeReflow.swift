@@ -150,6 +150,7 @@ enum CodeReflow {
             var braces: [Bool] = []     // the open braces; true where the `}` ends an expression
             var functionParens: Int?    // the open parens at a function expression whose body is still to come
             var asyncExpression = false // the last token was an `async` where an expression starts
+            var wholeStatement = false  // the last token was `break`, `continue` or `debugger`: a line break ends it
         }
 
         let c: [Unicode.Scalar]
@@ -185,6 +186,7 @@ enum CodeReflow {
             }
 
             var end = i + 1, regex = true, word = "", afterDot = false, block = false, asyncExpression = false
+            var wholeStatement = false
             switch ch {
             case "\"", "'":
                 end = endOfString(from: i)
@@ -192,7 +194,7 @@ enum CodeReflow {
             case "`":
                 end = nesting < 32 ? endOfTemplate(from: i, nesting: nesting) : c.count
                 regex = false
-            case "/" where s.regex && regexBudget > 0:
+            case "/" where (s.regex || s.wholeStatement && s.lineBreak) && regexBudget > 0:
                 let found = endOfRegex(from: i)
                 if found.closed { end = found.end; regex = false } else { regexBudget -= found.end - i }
             case "(":
@@ -234,6 +236,7 @@ enum CodeReflow {
                         if end - i <= 10, "a"..."z" ~= ch { word = String(String.UnicodeScalarView(c[i..<end])) }
                         regex = regexAfterWords.contains(word) || word == "of" && s.parens.last == true && !s.regex
                         block = word == "else" || word == "do"
+                        wholeStatement = word == "break" || word == "continue" || word == "debugger"
                         asyncExpression = word == "async" && s.regex && !s.block
                         if word == "function", s.regex && !s.block || s.asyncExpression { s.functionParens = s.parens.count }
                     }
@@ -245,6 +248,7 @@ enum CodeReflow {
             s.afterDot = afterDot
             s.block = block
             s.asyncExpression = asyncExpression
+            s.wholeStatement = wholeStatement
             return end
         }
 
