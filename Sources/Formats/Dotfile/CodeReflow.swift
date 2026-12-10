@@ -279,7 +279,7 @@ enum CodeReflow {
                 if c[j] == "\\" { j += 2; continue }
                 if c[j] == "`" { return j + 1 }
                 if c[j] == "$", at(j + 1) == "{" {
-                    var s = State(), level = 1
+                    var s = State(block: false), level = 1         // an expression, not a statement
                     j += 2
                     while j < c.count {
                         let ch = c[j]
