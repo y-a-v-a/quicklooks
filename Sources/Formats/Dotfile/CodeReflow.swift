@@ -19,31 +19,20 @@ enum CodeReflow {
         return false
     }
 
-    /// Words after which a `/` starts a regex rather than a division.
-    private static let regexAfterWords: Set<String> = ["return", "typeof", "case", "do", "else", "in",
-                                                       "of", "new", "delete", "void", "throw", "yield",
-                                                       "await"]
-
-    /// Words whose `(…)` is followed by a statement, so a `/` after it
-    /// starts a regex too.
-    private static let headerWords: Set<String> = ["if", "while", "for", "with"]
-
     static func reflow(_ text: String, maxLines: Int) -> (text: String, stoppedEarly: Bool) {
-        let c = Array(text.unicodeScalars)
-        var out = String.UnicodeScalarView()
+        var lexer = Lexer(Array(text.unicodeScalars))
+        let c = lexer.c
+        // An array, not a String.UnicodeScalarView: appending a slice to
+        // that copies all of it, which made long lines quadratic.
+        var out: [Unicode.Scalar] = []
         out.reserveCapacity(c.count + c.count / 8)
-        var lines = 1, depth = 0, parens = 0, i = 0
-        // Parens are counted per brace level: a function body inside a call's
+        var lines = 1, depth = 0, i = 0
+        var state = Lexer.State(lineBreak: true)
+        // The parens open when each brace opened: `;` breaks only when none
+        // are open at its own level, so a function body inside a call's
         // arguments, as in `(function(){…})()`, still breaks after `;`.
-        var outerParens: [Int] = []
-        var headerParens: [Bool] = []
+        var levels: [Int] = []
         var atLineStart = true
-        var lastSignificant: Unicode.Scalar = "\n"      // last non-blank character outside literals
-        var lastWord = ""                               // set while the last token was a word
-        // A `/` that finds no end costs a scan of the rest of its line. The
-        // budget keeps a file full of those linear instead of quadratic.
-        var regexBudget = max(c.count * 2, 10_000)
-        var lineEnd = -1
 
         /// Starts a new line, or re-indents the current one if it is still
         /// empty, as when two `}` follow each other.
@@ -69,151 +58,268 @@ enum CodeReflow {
 
         while i < c.count, lines <= maxLines {
             let ch = c[i]
-            if ch == "\n" { newline(); i += 1; continue }
-            if atLineStart, ch == " " || ch == "\t" || ch == "\r" { i += 1; continue }
-
-            var end = i + 1
+            let end = lexer.token(at: i, &state)
             switch ch {
-            case "\"", "'":
-                end = endOfString(c, from: i)
-            case "`":
-                end = endOfTemplate(c, from: i)
-            case "/" where i + 1 < c.count && c[i + 1] == "/":
-                end = c[i...].firstIndex(of: "\n") ?? c.count
-            case "/" where i + 1 < c.count && c[i + 1] == "*":
-                end = endOfBlockComment(c, from: i)
-                emit(i, end)                            // keeps its own line breaks
-                i = end
-                continue
-            case "/" where regexBudget > 0 && ("(,=:[!&|?{};+-*%<>~^\n".unicodeScalars.contains(lastSignificant)
-                                               || regexAfterWords.contains(lastWord)):
-                if let close = endOfRegex(c, from: i) {
-                    end = close
-                } else {
-                    if lineEnd < i { lineEnd = c[i...].firstIndex(of: "\n") ?? c.count }
-                    regexBudget -= lineEnd - i
-                }
-            case "(":
-                parens += 1
-                headerParens.append(headerWords.contains(lastWord))
-            case ")":
-                parens = max(parens - 1, 0)
-                let closesHeader = headerParens.popLast() ?? false
-                emit(i, i + 1); i += 1
-                lastSignificant = closesHeader ? ";" : ")"; lastWord = ""
+            case _ where isLineBreak(ch):
+                newline()
+            case _ where isBlank(ch):
+                if !atLineStart { emit(i, end) }
+            case "{" where next(after: end) == "}":         // `{}` stays together
+                var close = end
+                while c[close] != "}" { close += 1 }
+                emit(i, end)
+                i = lexer.token(at: close, &state)
+                emit(close, i)
                 continue
             case "{":
-                if next(after: i + 1) == "}" {          // `{}` stays together
-                    emit(i, i + 1); i += 1
-                    while c[i] != "}" { i += 1 }
-                    emit(i, i + 1); i += 1
-                    lastSignificant = "}"; lastWord = ""
-                    continue
-                }
-                emit(i, i + 1); i += 1
+                emit(i, end)
                 depth += 1
-                outerParens.append(parens); parens = 0
+                levels.append(state.parens.count)
                 newline()
-                lastSignificant = "{"; lastWord = ""
-                continue
             case "}":
                 depth = max(depth - 1, 0)
-                parens = outerParens.popLast() ?? 0
+                let base = levels.popLast() ?? 0
+                if state.parens.count > base { state.parens.removeLast(state.parens.count - base) }
                 newline()
-                emit(i, i + 1); i += 1
-                if let n = next(after: i), !"),;.]".unicodeScalars.contains(n) { newline() }
-                lastSignificant = "}"; lastWord = ""
-                continue
+                emit(i, end)
+                if let n = next(after: end), !"),;.]".unicodeScalars.contains(n) { newline() }
             case ";":
-                emit(i, i + 1); i += 1
-                if parens == 0, next(after: i) != "}" { newline() }
-                lastSignificant = ";"; lastWord = ""
-                continue
+                emit(i, end)
+                if state.parens.count <= levels.last ?? 0, next(after: end) != "}" { newline() }
             default:
-                if ch.properties.isAlphabetic || ch == "_" || ch == "$" {
-                    while end < c.count, c[end].properties.isAlphabetic || c[end].properties.numericType != nil
-                            || c[end] == "_" || c[end] == "$" { end += 1 }
-                    emit(i, end)
-                    lastWord = String(String.UnicodeScalarView(c[i..<end]))
-                    lastSignificant = c[end - 1]
-                    i = end
-                    continue
-                }
+                emit(i, end)
             }
-            emit(i, end)
-            if ch != " ", ch != "\t" { lastSignificant = c[end - 1]; lastWord = "" }
             i = end
         }
         let stoppedEarly = c[i...].contains { !$0.properties.isWhitespace }
-        return (String(out), stoppedEarly)
+        var result = ""
+        result.unicodeScalars.append(contentsOf: out)
+        return (result, stoppedEarly)
     }
 
-    // MARK: literals: each returns the index just past its end
+    // MARK: tokens
 
-    private static func endOfString(_ c: [Unicode.Scalar], from start: Int) -> Int {
-        var j = start + 1
-        while j < c.count, c[j] != "\n" {
-            if c[j] == "\\" { j += 2; continue }
-            if c[j] == c[start] { return j + 1 }
-            j += 1
+    /// Words after which a `/` starts a regex rather than a division: an
+    /// expression follows them, and none of them can name a variable,
+    /// except `yield` and `await` in old scripts.
+    private static let regexAfterWords: Set<String> = ["return", "typeof", "instanceof", "in", "case", "default",
+                                                       "do", "else", "new", "delete", "void", "throw", "extends",
+                                                       "yield", "await"]
+
+    /// Words whose `(…)` is followed by a statement, so a `/` after it
+    /// starts a regex too.
+    private static let headerWords: Set<String> = ["if", "while", "for", "with"]
+
+    private static func isLineBreak(_ s: Unicode.Scalar) -> Bool {
+        s == "\n" || s == "\r" || s == "\u{2028}" || s == "\u{2029}"
+    }
+
+    private static func isBlank(_ s: Unicode.Scalar) -> Bool {
+        s.isASCII ? s == " " || s == "\t" || s == "\u{0B}" || s == "\u{0C}" : s.properties.isWhitespace || s == "\u{FEFF}"
+    }
+
+    private static func isWordStart(_ s: Unicode.Scalar) -> Bool {
+        s.isASCII ? s.properties.isAlphabetic || s == "_" || s == "$" || s == "\\" || s == "#"
+                  : s.properties.isIDStart
+    }
+
+    private static func isWordPart(_ s: Unicode.Scalar) -> Bool {
+        s.isASCII ? s.properties.isAlphabetic || s.properties.numericType != nil || s == "_" || s == "$"
+                  : s.properties.isIDContinue || s == "\u{200C}" || s == "\u{200D}"
+    }
+
+    /// Splits JavaScript into tokens the way its own tokenizer does, as far
+    /// as reflowing needs: whether a `/` starts a regex or is a division
+    /// follows from the token before it, with blanks and comments skipped.
+    /// A literal is one token, so nothing inside it is ever looked at again.
+    private struct Lexer {
+
+        struct State {
+            var lineBreak = false       // since the last token; the start of the file counts as one
+            var regex = true            // a `/` here starts a regex literal
+            var word = ""               // the last token, when a word that is not a property name
+            var afterDot = false
+            var parens: [Bool] = []     // the open parens; true for an `if`, `while`, `for` or `with` header
         }
-        return min(j, c.count)
-    }
 
-    /// `` `…${ expr }…` ``: braces inside `${}` are counted, not reflowed,
-    /// and a string or template in there is skipped whole. The nesting is
-    /// bounded, so a crafted file cannot exhaust the stack.
-    private static func endOfTemplate(_ c: [Unicode.Scalar], from start: Int, nesting: Int = 0) -> Int {
-        var j = start + 1
-        while j < c.count {
-            if c[j] == "\\" { j += 2; continue }
-            if c[j] == "`" { return j + 1 }
-            if c[j] == "$", j + 1 < c.count, c[j + 1] == "{" {
-                var level = 1
-                j += 2
-                while j < c.count, level > 0 {
-                    switch c[j] {
-                    case "{": level += 1; j += 1
-                    case "}": level -= 1; j += 1
-                    case "\"", "'": j = endOfString(c, from: j)
-                    case "/" where j + 1 < c.count && c[j + 1] == "*": j = endOfBlockComment(c, from: j)
-                    case "`" where nesting < 32: j = endOfTemplate(c, from: j, nesting: nesting + 1)
-                    default: j += 1
+        let c: [Unicode.Scalar]
+        // A `/` that finds no end costs a scan of the rest of its line. The
+        // budget keeps a file full of those linear instead of quadratic.
+        private var regexBudget: Int
+
+        init(_ c: [Unicode.Scalar]) {
+            self.c = c
+            regexBudget = max(c.count * 2, 10_000)
+        }
+
+        private func at(_ j: Int) -> Unicode.Scalar? { j < c.count ? c[j] : nil }
+
+        /// The end of the token at `i`, with `s` moved past it. Blanks and
+        /// comments are tokens too, but only note a line break.
+        mutating func token(at i: Int, _ s: inout State, nesting: Int = 0) -> Int {
+            let ch = c[i]
+            if isLineBreak(ch) { s.lineBreak = true; return i + 1 }
+            if isBlank(ch) { return i + 1 }
+            if ch == "/" && at(i + 1) == "/"
+                || ch == "#" && i == 0 && at(1) == "!"
+                || ch == "<" && at(i + 1) == "!" && at(i + 2) == "-" && at(i + 3) == "-"
+                || ch == "-" && s.lineBreak && at(i + 1) == "-" && at(i + 2) == ">" {
+                var j = i
+                while j < c.count, !isLineBreak(c[j]) { j += 1 }
+                return j
+            }
+            if ch == "/", at(i + 1) == "*" {
+                let end = endOfBlockComment(from: i)
+                if c[i..<end].contains(where: isLineBreak) { s.lineBreak = true }
+                return end
+            }
+
+            var end = i + 1, regex = true, word = "", afterDot = false
+            switch ch {
+            case "\"", "'":
+                end = endOfString(from: i)
+                regex = false
+            case "`":
+                end = nesting < 32 ? endOfTemplate(from: i, nesting: nesting) : c.count
+                regex = false
+            case "/" where s.regex && regexBudget > 0:
+                let found = endOfRegex(from: i)
+                if found.closed { end = found.end; regex = false } else { regexBudget -= found.end - i }
+            case "(":
+                s.parens.append(headerWords.contains(s.word))
+            case ")":
+                regex = s.parens.popLast() ?? false
+            case "]":
+                regex = false
+            case "+" where at(i + 1) == "+", "-" where at(i + 1) == "-":
+                end = i + 2
+                regex = s.regex || s.lineBreak              // only a postfix one ends an expression
+            case "." where at(i + 1) == "." && at(i + 2) == ".":
+                end = i + 3
+            case "." where at(i + 1)?.properties.numericType != nil && at(i + 1)?.isASCII == true, "0"..."9":
+                end = endOfNumber(from: i)
+                regex = false
+            case ".":
+                afterDot = true
+            default:
+                if isWordStart(ch) {
+                    end = endOfWord(from: i)
+                    if s.afterDot {
+                        regex = false
+                    } else {
+                        if end - i <= 10, "a"..."z" ~= ch { word = String(String.UnicodeScalarView(c[i..<end])) }
+                        regex = regexAfterWords.contains(word)
                     }
                 }
-                continue
             }
-            j += 1
+            s.lineBreak = false
+            s.regex = regex
+            s.word = word
+            s.afterDot = afterDot
+            return end
         }
-        return c.count
-    }
 
-    private static func endOfBlockComment(_ c: [Unicode.Scalar], from start: Int) -> Int {
-        var j = start + 2
-        while j + 1 < c.count {
-            if c[j] == "*", c[j + 1] == "/" { return j + 2 }
-            j += 1
-        }
-        return c.count
-    }
+        // MARK: literals: each returns the index just past its end
 
-    /// `/…/flags`, with `/` allowed inside a `[…]` class. Nil when the line
-    /// ends first: then it was a division after all.
-    private static func endOfRegex(_ c: [Unicode.Scalar], from start: Int) -> Int? {
-        var j = start + 1, inClass = false
-        while j < c.count, c[j] != "\n" {
-            switch c[j] {
-            case "\\": j += 2; continue
-            case "[": inClass = true
-            case "]": inClass = false
-            case "/" where !inClass:
+        private func endOfString(from start: Int) -> Int {
+            var j = start + 1
+            while j < c.count, c[j] != "\n", c[j] != "\r" {
+                if c[j] == "\\" { j += at(j + 1) == "\r" && at(j + 2) == "\n" ? 3 : 2; continue }
+                if c[j] == c[start] { return j + 1 }
                 j += 1
-                while j < c.count, c[j].properties.isAlphabetic { j += 1 }
-                return j
-            default: break
             }
-            j += 1
+            return min(j, c.count)
         }
-        return nil
+
+        /// `` `…${ expr }…` ``: the expression is read as tokens, so a brace
+        /// in a string, comment, regex or nested template inside it does not
+        /// count. The nesting is bounded, so a crafted file cannot exhaust
+        /// the stack: past the bound, the rest of the file is the template.
+        private mutating func endOfTemplate(from start: Int, nesting: Int) -> Int {
+            var j = start + 1
+            while j < c.count {
+                if c[j] == "\\" { j += 2; continue }
+                if c[j] == "`" { return j + 1 }
+                if c[j] == "$", at(j + 1) == "{" {
+                    var s = State(), level = 1
+                    j += 2
+                    while j < c.count {
+                        let ch = c[j]
+                        j = token(at: j, &s, nesting: nesting + 1)
+                        if ch == "{" { level += 1 } else if ch == "}" { level -= 1; if level == 0 { break } }
+                    }
+                    continue
+                }
+                j += 1
+            }
+            return c.count
+        }
+
+        private func endOfBlockComment(from start: Int) -> Int {
+            var j = start + 2
+            while j + 1 < c.count {
+                if c[j] == "*", c[j + 1] == "/" { return j + 2 }
+                j += 1
+            }
+            return c.count
+        }
+
+        /// `/…/flags`, with `/` allowed inside a `[…]` class. Not closed
+        /// when the line ends first: then it was a division after all, and
+        /// `end` says how far the scan went.
+        private func endOfRegex(from start: Int) -> (end: Int, closed: Bool) {
+            var j = start + 1, inClass = false
+            while j < c.count, !isLineBreak(c[j]) {
+                switch c[j] {
+                case "\\" where at(j + 1).map(isLineBreak) == false: j += 1
+                case "[": inClass = true
+                case "]": inClass = false
+                case "/" where !inClass:
+                    j += 1
+                    while j < c.count, isWordPart(c[j]) { j += 1 }
+                    return (j, true)
+                default: break
+                }
+                j += 1
+            }
+            return (j, false)
+        }
+
+        /// `1`, `1.5`, `.5`, `1e-3`, `0x1F`, `1_000n`: a division follows.
+        private func endOfNumber(from start: Int) -> Int {
+            let hex = c[start] == "0" && (at(start + 1) == "x" || at(start + 1) == "X")
+            var j = start + 1
+            while j < c.count {
+                if isWordPart(c[j]) || c[j] == "." {
+                    j += 1
+                } else if c[j] == "+" || c[j] == "-", !hex, c[j - 1] == "e" || c[j - 1] == "E" {
+                    j += 1
+                } else {
+                    break
+                }
+            }
+            return j
+        }
+
+        /// A name, keyword or `#private` name, with `a` and `\u{61}`
+        /// escapes in it.
+        private func endOfWord(from start: Int) -> Int {
+            var j = c[start] == "#" ? start + 1 : start
+            while j < c.count {
+                if c[j] == "\\" {
+                    j += 2
+                    if at(j - 1) == "u", at(j) == "{" {
+                        j += 1
+                        while let d = at(j), d.properties.isASCIIHexDigit { j += 1 }
+                        if at(j) == "}" { j += 1 }
+                    }
+                } else if isWordPart(c[j]) {
+                    j += 1
+                } else {
+                    break
+                }
+            }
+            return min(max(j, start + 1), c.count)
+        }
     }
 }

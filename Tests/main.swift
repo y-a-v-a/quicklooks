@@ -797,6 +797,32 @@ expectRendered("minified JavaScript with a comment inside a template",
 expectRendered("JavaScript full of slashes that never close",
                render(.dotfile, fixture("slashes.cjs", String(repeating: "(/[", count: 80_000))),
                contains: ["(/[(/["], within: 2)
+let calls = String(repeating: "f(1);", count: 1100)
+expectRendered("minified JavaScript with a regex after a comment",
+               render(.dotfile, fixture("banner.cjs", "// banner\n/a{1,3}/.test(\"aaa\");x=1;/*c*/\n/b{2}/.exec(y);" + calls)),
+               contains: ["/a{1,3}/.test(\"aaa\");\n", "/b{2}/.exec(y);\n"])
+expectRendered("minified JavaScript with a division after a postfix ++",
+               render(.dotfile, fixture("postfix.cjs", "let i=4,n=2;const q=i++/n;const r=/a{1,3}/;" + calls)),
+               contains: ["const q=i++/n;\n", "const r=/a{1,3}/;\n"])
+expectRendered("minified JavaScript with a slash after a property, keyword, spread or division",
+               render(.dotfile, fixture("slash.cjs", "x=a.return/2;y=/a{1,3}/;z=a instanceof/b{2}/;w=[.../c{2}/.source];"
+                                        + "v=a/ /d{2}/.source.length;" + calls)),
+               contains: ["y=/a{1,3}/;\n", "z=a instanceof/b{2}/;\n", "w=[.../c{2}/.source];\n", "v=a/ /d{2}/.source.length;\n"])
+expectRendered("minified JavaScript with a regex or line comment inside a template",
+               render(.dotfile, fixture("interpolated.cjs", "const v=`${f(/[}`]/)};{c}`;const w=`${a//`\n};{b}`;" + calls)),
+               contains: ["const v=`${f(/[}`]/)};{c}`;\n", "const w=`${a//`\n", " };{b}`;\n"])
+expectRendered("minified JavaScript with Unicode line separators",
+               render(.dotfile, fixture("separators.cjs", "a();\u{2028}/a{1,3}/.test(b);x=1;//c\u{2028}y=`a\nb;{c}`;" + calls)),
+               contains: ["/a{1,3}/.test(b);\n", "y=`a\n", " b;{c}`;\n"])
+expectRendered("minified JavaScript with a hashbang and HTML-like comments",
+               render(.dotfile, fixture("html.cjs", "#!/usr/bin/env node --title=a;b\nx=1;<!-- a;{b}\ny=2\n--> c;{d}\n" + calls)),
+               contains: ["#!/usr/bin/env node --title=a;b\n", "<!-- a;{b}\n", "--> c;{d}\n"])
+expectRendered("minified JavaScript with an escaped name",
+               render(.dotfile, fixture("escaped.cjs", "var \\u{61}bc=1;" + calls)),
+               contains: ["var \\u{61}bc=1;\n"])
+expectRendered("minified JavaScript with a megabyte of numbers and no statement end",
+               render(.dotfile, fixture("numbers.cjs", "var d=[" + String(repeating: "1,", count: 500_000) + "1];")),
+               contains: ["var d=[1,1,", "more characters"], within: 1.5)
 let utf16SQL: [UInt8] = [0xFF, 0xFE] + "SELECT 1;\n".utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }
 expectRendered("SQL in UTF-16", render(.dotfile, fixture("export.sql", utf16SQL)), contains: ["SELECT 1;", "UTF-16"])
 expectRendered("SQL in Latin-1", render(.dotfile, fixture("latin1.sql", Array("SELECT 'caf".utf8) + [0xE9] + Array("';\n".utf8))),
