@@ -19,10 +19,12 @@ enum MarkdownRenderer {
         let source = text.lines.joined(separator: "\n")
 
         let (frontMatter, markdown) = splitFrontMatter(source)
-        let parsed = try AttributedString(markdown: markdown, options: .init(
+        var options = AttributedString.MarkdownParsingOptions(
             allowsExtendedAttributes: true,
             interpretedSyntax: .full,
-            failurePolicy: .returnPartiallyParsedIfPossible), baseURL: url)
+            failurePolicy: .returnPartiallyParsedIfPossible)
+        options.appliesSourcePositionAttributes = true
+        let parsed = try AttributedString(markdown: markdown, options: options, baseURL: url)
 
         let out = text.header(url)
         if let frontMatter {
@@ -32,7 +34,9 @@ enum MarkdownRenderer {
                 .paragraphStyle: MarkdownStyle.paragraph(after: 0, lineSpacing: 2, blocks: [box])
             ]))
         }
-        var writer = BlockWriter(out: out)
+        var writer = BlockWriter(out: out, source: markdown.split(omittingEmptySubsequences: false) {
+            $0 == "\n" || $0 == "\r" || $0 == "\r\n"
+        }.map { Array($0.utf8) })
         for (intent, range) in parsed.runs[\.presentationIntent] {
             writer.write(parsed[range], intent: intent)
         }
@@ -58,6 +62,7 @@ enum MarkdownRenderer {
 private struct BlockWriter {
 
     let out: NSMutableAttributedString
+    let source: [[UInt8]]           // the lines as the parser counts them, for what it does not report
     private var seenListItems: Set<Int> = []
     private var quoteBlocks: [Int: MarkdownBlock] = [:]
     private var table: (id: Int, grid: NSTextTable, columns: [PresentationIntent.TableColumn], around: [NSTextBlock])?
@@ -65,7 +70,7 @@ private struct BlockWriter {
     private var nextColumn = 0
     private var previousList: Int?
 
-    init(out: NSMutableAttributedString) { self.out = out }
+    init(out: NSMutableAttributedString, source: [[UInt8]]) { self.out = out; self.source = source }
 
     mutating func write(_ text: AttributedSubstring, intent: PresentationIntent?) {
         let parts = intent?.components ?? []           // innermost first
@@ -182,7 +187,7 @@ private struct BlockWriter {
             if inItem {
                 var body = inline(text, font: MarkdownStyle.body, paragraph: itemStyle, color: color)
                 var lead = marker.map { $0 + "\t" } ?? "\t"
-                (body, lead) = taskBox(body, bullet: lead, isFirst: marker != nil)
+                (body, lead) = taskBox(body, bullet: lead, isFirst: marker != nil && startsWithTaskMarker(text))
                 out.append(bullet(lead, style: itemStyle))
                 out.append(body)
             } else {
@@ -217,6 +222,19 @@ private struct BlockWriter {
         guard case .listItem(let ordinal) = kind else { return "\u{2022}" }
         if ordered { return "\(ordinal)." }
         return ["\u{2022}", "\u{25E6}", "\u{25AA}"][(depth - 1) % 3]
+    }
+
+    /// Whether the source of this text opens with `[ ] ` or `[x] ` right
+    /// after its list marker. The parsed text alone cannot tell: `\\[x]`
+    /// and `**[x]**` read the same there and are not task markers.
+    private func startsWithTaskMarker(_ text: AttributedSubstring) -> Bool {
+        guard let position = text.runs.first?.markdownSourcePosition,
+              source.indices.contains(position.startLine - 1) else { return false }
+        let line = source[position.startLine - 1], at = position.startColumn - 1
+        guard at >= 1, at + 3 < line.count, line[at - 1] == UInt8(ascii: " ") || line[at - 1] == UInt8(ascii: "\t")
+        else { return false }
+        return line[at] == UInt8(ascii: "[") && " xX".utf8.contains(line[at + 1])
+            && line[at + 2] == UInt8(ascii: "]") && line[at + 3] == UInt8(ascii: " ")
     }
 
     /// `[ ]` and `[x]` at the start of an item become a box instead of a bullet.

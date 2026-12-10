@@ -938,6 +938,11 @@ for line in ["---", "- item", "> quote", "# no", "-->"] {
 }
 expect("Markdown keeps two hard breaks in a row",
        (try? MarkdownRenderer.render(url: fixture("breaks.md", "a\\\n\\\nb\n")))?.string.contains("a\u{2028}\u{2028}b") == true)
+if let tasks = try? MarkdownRenderer.render(url: fixture("tasks.md", "- [x] done\n- \\[x] escaped\n- **[x]** bold\n- *[ ] slanted*\n> 1. [ ] quoted\n")).string {
+    expect("Markdown task markers become boxes", tasks.contains("\u{2611}\tdone") && tasks.contains("\u{2610}\tquoted"), tasks)
+    expect("Markdown keeps an escaped or emphasized [x] as text",
+           tasks.contains("[x] escaped") && tasks.contains("[x] bold") && tasks.contains("[ ] slanted"), tasks)
+}
 let longMarkdown = fixture("long.md", "first\n\nsecond\n\nthird\n")
 expect("Markdown cut at its byte limit ends in the remainder note",
        (try? MarkdownRenderer.render(url: longMarkdown, maxBytes: 10))?.string.hasSuffix("remainder not shown\n") == true)
