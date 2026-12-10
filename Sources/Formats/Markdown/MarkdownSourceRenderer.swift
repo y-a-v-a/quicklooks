@@ -6,28 +6,84 @@ import AppKit
 ///
 /// Line by line, like the YAML previewer: block syntax is recognised at the
 /// start of a line, inline syntax only within the line, so an unclosed `*`
-/// or backtick can never colour the rest of the file. Only fences, front
-/// matter and HTML comments span lines. Code inside a fence with a known
-/// language tag gets that language's colours.
+/// or backtick can never colour the rest of the file. Only front matter and
+/// HTML comments span lines here. Which lines are code is not worked out
+/// here at all: Foundation's parser, the one Preview renders with, says so,
+/// so the two sides agree on every fence, indented block and container.
+/// Code with a known language tag gets that language's colours.
 enum MarkdownSourceRenderer {
 
     static func render(url: URL, maxBytes: Int = 2 << 20, maxLines: Int = 5000) throws -> NSAttributedString {
         let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
-        let closes = source.lines.dropFirst().contains { $0 == "---" || $0 == "..." }
-        var writer = LineWriter(hasFrontMatter: source.lines.first == "---" && closes)
-        return source.document(url) { n, line, body in
-            writer.write(Array(line), isFirst: n == 0, into: body)
+        var front = 0
+        if source.lines.first == "---",
+           let end = source.lines.dropFirst().firstIndex(where: { $0 == "---" || $0 == "..." }) {
+            front = end + 1
         }
+        var writer = LineWriter(frontMatterLines: front,
+                                code: codeLines(Array(source.lines.dropFirst(front)), offset: front))
+        return source.document(url) { n, line, body in
+            writer.write(Array(line), index: n, into: body)
+        }
+    }
+
+    /// One line of a code block: its fence, when it has one, or code.
+    struct CodeLine {
+        enum Part { case open(column: Int), close, body }
+        var part = Part.body
+        var syntax: PlainTextRenderer.Syntax?
+        var startsBlock = false
+    }
+
+    /// The lines the parser puts in a code block, by line number. A lone
+    /// carriage return ends a line for the parser and not for TextSource,
+    /// so it is blanked to keep the two counts the same.
+    static func codeLines(_ lines: [String], offset: Int) -> [Int: CodeLine] {
+        var options = AttributedString.MarkdownParsingOptions(
+            allowsExtendedAttributes: true, interpretedSyntax: .full,
+            failurePolicy: .returnPartiallyParsedIfPossible)
+        options.appliesSourcePositionAttributes = true
+        let text = lines.joined(separator: "\n").replacingOccurrences(of: "\r", with: " ")
+        guard let parsed = try? AttributedString(markdown: text, options: options) else { return [:] }
+
+        var result: [Int: CodeLine] = [:]
+        for run in parsed.runs {
+            guard let position = run.markdownSourcePosition, let components = run.presentationIntent?.components,
+                  let block = components.first(where: { if case .codeBlock = $0.kind { return true }; return false }),
+                  case .codeBlock(let language) = block.kind else { continue }
+            let start = position.startLine - 1
+            let end = min(position.endColumn == 0 ? position.endLine - 2 : position.endLine - 1, lines.count - 1)
+            guard start >= 0, start <= end else { continue }
+            let syntax = MarkdownCode.syntax(for: language?.split(separator: " ").first.map(String.init))
+            for n in start...end {
+                result[n + offset] = CodeLine(syntax: syntax, startsBlock: n == start)
+            }
+
+            // An indented block has a line of text for each of its lines; a
+            // fenced one has none for its fences.
+            let textLines = parsed[run.range].characters.reduce(0) { $1 == "\n" ? $0 + 1 : $0 }
+            guard textLines <= end - start else { continue }
+            let opener = Array(lines[start])
+            let column = min(max(position.startColumn - 1, 0), opener.count)
+            guard column < opener.count, opener[column] == "`" || opener[column] == "~" else { continue }
+            let length = opener[column...].prefix { $0 == opener[column] }.count
+            guard length >= 3 else { continue }
+            result[start + offset]?.part = .open(column: column)
+            let last = lines[end].trimmingCharacters(in: .whitespaces).drop { $0 == ">" || $0 == " " || $0 == "\t" }
+            if end > start, last.count >= length, last.allSatisfy({ $0 == opener[column] }) {
+                result[end + offset]?.part = .close
+            }
+        }
+        return result
     }
 }
 
 /// Colours one line at a time and carries the few states that span lines.
 private struct LineWriter {
 
-    let hasFrontMatter: Bool
-    private var inFrontMatter = false
-    private var fence: (marker: Character, length: Int, quoted: Bool, syntax: PlainTextRenderer.Syntax?)?
-    private var inBlockComment = false            // a /* */ inside a fence
+    let frontMatterLines: Int
+    let code: [Int: MarkdownSourceRenderer.CodeLine]
+    private var inBlockComment = false            // a /* */ inside a code block
     private var inHTMLComment = false
 
     private static let mono = PreviewStyle.mono
@@ -40,32 +96,35 @@ private struct LineWriter {
         return NSFont(descriptor: d, size: font.pointSize) ?? font
     }
 
-    mutating func write(_ c: [Character], isFirst: Bool, into out: NSMutableAttributedString) {
+    mutating func write(_ c: [Character], index: Int, into out: NSMutableAttributedString) {
         let line = String(c)
         let trimmed = line.trimmingCharacters(in: .whitespaces)
 
-        // --- front matter, only as the very first line ---
-        if isFirst, hasFrontMatter { inFrontMatter = true; out.t(line, PreviewStyle.punct); return }
-        if inFrontMatter {
-            if line == "---" || line == "..." { inFrontMatter = false; out.t(line, PreviewStyle.punct) }
+        if index < frontMatterLines {
+            if index == 0 || index == frontMatterLines - 1 { out.t(line, PreviewStyle.punct) }
             else { yaml(c, into: out) }
             return
         }
 
-        // --- fenced code ---
-        if let open = fence {
-            var closer = Substring(trimmed)
-            while open.quoted, closer.first == ">" {
-                closer = closer.dropFirst().drop { $0 == " " || $0 == "\t" }
-            }
-            let run = closer.prefix { $0 == open.marker }.count
-            if run >= open.length, closer.dropFirst(run).allSatisfy(\.isWhitespace) {
-                fence = nil
+        if let code = code[index] {
+            if code.startsBlock { inBlockComment = false; inHTMLComment = false }
+            switch code.part {
+            case .open(let column) where column < c.count:
+                let run = c[column...].prefix { $0 == c[column] }.count
+                let tag = String(c[(column + run)...]).trimmingCharacters(in: .whitespaces)
+                var end = c.count
+                while end > 0, c[end - 1].unicodeScalars.allSatisfy(CharacterSet.whitespaces.contains) { end -= 1 }
+                out.t(String(c[..<(end - tag.count)]), PreviewStyle.punct)
+                out.t(tag, PreviewStyle.tag)
+                out.t(String(c[end...]), PreviewStyle.punct)
+            case .open, .close:
                 out.t(line, PreviewStyle.punct)
-            } else if let syntax = open.syntax {
-                inBlockComment = PlainTextRenderer.scanLine(line, syntax, inBlock: inBlockComment, into: out)
-            } else {
-                out.t(line, PreviewStyle.string)
+            case .body:
+                if let syntax = code.syntax {
+                    inBlockComment = PlainTextRenderer.scanLine(line, syntax, inBlock: inBlockComment, into: out)
+                } else {
+                    out.t(line, PreviewStyle.string)
+                }
             }
             return
         }
@@ -73,7 +132,6 @@ private struct LineWriter {
         // --- block syntax at the start of the line ---
         var i = c.prefix { $0 == " " || $0 == "\t" }.count
         out.t(String(c[0..<i]), PreviewStyle.punct)
-        if openFence(c, at: i, quoted: false, into: out) { return }
 
         if i < c.count, c[i] == "#" {             // # Heading
             let hashes = c[i...].prefix { $0 == "#" }.count
@@ -85,7 +143,6 @@ private struct LineWriter {
         }
         if Self.isRule(trimmed) { out.t(String(c[i...]), PreviewStyle.punct); return }
 
-        let quoted = i < c.count && c[i] == ">"
         while i < c.count, c[i] == ">" {                         // > quote, > > nested
             var j = i + 1
             if j < c.count, c[j] == " " { j += 1 }
@@ -101,29 +158,7 @@ private struct LineWriter {
             out.t(String(c[i..<end]), PreviewStyle.literal)
             i = end
         }
-        if openFence(c, at: i, quoted: quoted, into: out) { return }
         inline(c, from: i, table: trimmed.hasPrefix("|"), into: out)
-    }
-
-    /// A fence opener at `i`, after the indentation, quote markers and list
-    /// marker of its line: ``` or ~~~, three or more, then the language.
-    /// A backtick fence cannot have a backtick after it: that is a code span.
-    private mutating func openFence(_ c: [Character], at i: Int, quoted: Bool,
-                                    into out: NSMutableAttributedString) -> Bool {
-        let start = i + c[i...].prefix { $0 == " " || $0 == "\t" }.count
-        guard start < c.count, c[start] == "`" || c[start] == "~" else { return false }
-        let marker = c[start]
-        let run = c[start...].prefix { $0 == marker }.count
-        let tag = String(c[(start + run)...]).trimmingCharacters(in: .whitespaces)
-        guard run >= 3, marker == "~" || !tag.contains("`") else { return false }
-        fence = (marker, run, quoted, MarkdownCode.syntax(for: tag.split(separator: " ").first.map(String.init)))
-        inBlockComment = false
-        var end = c.count
-        while end > 0, c[end - 1].unicodeScalars.allSatisfy(CharacterSet.whitespaces.contains) { end -= 1 }
-        out.t(String(c[i..<(end - tag.count)]), PreviewStyle.punct)
-        out.t(tag, PreviewStyle.tag)
-        out.t(String(c[end...]), PreviewStyle.punct)
-        return true
     }
 
     // MARK: inline
