@@ -849,6 +849,9 @@ let utf16SQL: [UInt8] = [0xFF, 0xFE] + "SELECT 1;\n".utf16.flatMap { [UInt8($0 &
 expectRendered("SQL in UTF-16", render(.dotfile, fixture("export.sql", utf16SQL)), contains: ["SELECT 1;", "UTF-16"])
 expectRendered("SQL in Latin-1", render(.dotfile, fixture("latin1.sql", Array("SELECT 'caf".utf8) + [0xE9] + Array("';\n".utf8))),
                contains: ["caf\u{E9}", "Latin-1"])
+let pythonComment = render(.dotfile, fixture("comment.py", "x = 1# one\ny = \"a#b\"\n"))
+expectRun("Python, a comment right after an expression is a comment", pythonComment, "[comment] # one")
+expectRun("Python, a hash in a string stays in the string", pythonComment, "[string] \"a#b\"")
 let phpAttribute = render(.dotfile, fixture("attribute.php", "<?php\n#[Route(\u{27}/users\u{27})]\n# a comment\nfunction f() {}\n"))
 expectRun("PHP, a string inside an attribute is a string", phpAttribute, "[string] \u{27}/users\u{27}")
 expectRun("PHP, a hash comment is still a comment", phpAttribute, "[comment] # a comment")

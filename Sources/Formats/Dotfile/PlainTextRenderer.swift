@@ -28,6 +28,9 @@ enum PlainTextRenderer {
         var reflowsMinified = false
         /// PHP: `#[` opens an attribute, not a comment.
         var hashAttributes = false
+        /// Python: a comment starts at its marker wherever that is, as in
+        /// `x = 1# one`. Elsewhere a `#` inside a word is part of it.
+        var commentsAnywhere = false
 
         /// No colour at all, just the gutter. For text we know nothing about.
         static let plain = Syntax()
@@ -278,6 +281,7 @@ enum PlainTextRenderer {
         guard matches(prefix, c, at: i) else { return false }
         if syntax.hashAttributes, prefix == [unit("#")], i + 1 < c.count, c[i + 1] == unit("[") { return false }
         if syntax.commentsOnlyAtLineStart { return i == lineStart }
+        if syntax.commentsAnywhere { return true }
         guard i > 0 else { return true }
         let before = c[i - 1]
         if prefix == slashes { return before != colon }

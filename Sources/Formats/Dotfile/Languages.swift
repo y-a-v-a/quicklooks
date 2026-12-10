@@ -14,7 +14,7 @@ extension PlainTextRenderer.Syntax {
                    "raise", "lambda", "yield", "pass", "break", "continue", "global", "nonlocal",
                    "None", "True", "False", "async", "await", "assert", "del", "match", "case",
                    "self", "cls"],
-        stringPrefixes: ["f", "r", "b", "u", "F", "R", "B", "U"])
+        stringPrefixes: ["f", "r", "b", "u", "F", "R", "B", "U"], commentsAnywhere: true)
 
     /// Also covers the TypeScript words, for fenced `ts` blocks in Markdown.
     static let javascript = Self(
