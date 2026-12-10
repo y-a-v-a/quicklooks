@@ -22,6 +22,11 @@ enum CodeReflow {
         return false
     }
 
+    /// Deeper braces are not indented further: thousands of nested blocks
+    /// would otherwise turn a few kilobytes into megabytes of spaces, and
+    /// push the code itself past where a long line is cut.
+    private static let maxIndentDepth = 40
+
     static func reflow(_ text: String, maxLines: Int) -> (text: String, stoppedEarly: Bool) {
         var lexer = Lexer(Array(text.unicodeScalars))
         let c = lexer.c
@@ -42,13 +47,13 @@ enum CodeReflow {
         /// empty, as when two `}` follow each other.
         func newline() {
             if atLineStart {
-                if indent == depth * 2 { return }
+                if indent == min(depth, maxIndentDepth) * 2 { return }
                 out.removeLast(indent)
             } else {
                 out.append("\n")
                 lines += 1
             }
-            indent = depth * 2
+            indent = min(depth, maxIndentDepth) * 2
             out.append(contentsOf: repeatElement(" ", count: indent))
             atLineStart = true
         }

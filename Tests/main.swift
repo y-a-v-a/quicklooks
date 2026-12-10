@@ -835,6 +835,10 @@ expectRendered("JavaScript with deep nesting and a million blank lines",
 expectRendered("minified JavaScript with a regex on the line after debugger, break or continue",
                render(.dotfile, fixture("asi.cjs", "debugger\n/a{1,3}/.test(\"aaa\");for(;;){if(a)break\n/b{2}/.test(b);if(c)continue\n/c{3}/.test(c)}" + calls)),
                contains: ["/a{1,3}/.test(\"aaa\");\n", "/b{2}/.test(b);\n", "/c{3}/.test(c)\n"])
+let nested: String = String(repeating: "{", count: 4999) + "0;" + String(repeating: "}", count: 4999)
+let nestedShown = render(.dotfile, fixture("nested.cjs", nested))
+expectRendered("minified JavaScript nested thousands deep still shows its code", nestedShown, contains: ["0;"], within: 1)
+expect("minified JavaScript nested thousands deep stays small", nestedShown.output.utf8.count < 1_000_000, "\(nestedShown.output.utf8.count)")
 expectRendered("minified JavaScript with an escaped name",
                render(.dotfile, fixture("escaped.cjs", "var \\u{61}bc=1;" + calls)),
                contains: ["var \\u{61}bc=1;\n"])
