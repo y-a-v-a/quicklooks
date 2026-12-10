@@ -852,6 +852,11 @@ expect("Markdown cut at its byte limit ends in the remainder note",
        (try? MarkdownRenderer.render(url: longMarkdown, maxBytes: 10))?.string.hasSuffix("remainder not shown\n") == true)
 expect("Markdown read whole has no remainder note",
        (try? MarkdownRenderer.render(url: longMarkdown))?.string.contains("remainder not shown") == false)
+let itemFence = render(.markdownSource, fixture("item-fence.md", "- ```swift\n  let a = 1\n  ```\n# After\n\n> ~~~\n> quoted\n> ~~~\n## Then\n\n~~~\n> ~~~\nstill code\n~~~\n"))
+expectRun("Markdown source, a fence on a list item\u{27}s first line has its language", itemFence, "[tag] swift")
+expectRun("Markdown source, a heading after a fence in a list item is a heading", itemFence, "[key*]  After")
+expectRun("Markdown source, a fence in a quote closes at its quoted closer", itemFence, "[key*]  Then")
+expectRun("Markdown source, a quoted closer does not close a fence outside a quote", itemFence, "[string] still code")
 let openingRule = render(.markdownSource, fixture("opening-rule.md", "---\n# Title\nkey: value\n"))
 expectRun("Markdown source, a first-line rule with no closing line is not front matter", openingRule, "[key*]  Title")
 let codeSpanLine = render(.markdownSource, fixture("code-span-line.md", "```hello```\n# After\n\n~~~a`b\ncode\n~~~\n"))
