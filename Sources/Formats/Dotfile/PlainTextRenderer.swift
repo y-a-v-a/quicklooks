@@ -26,6 +26,8 @@ enum PlainTextRenderer {
         /// Minified code (a line over 5,000 characters) gets line breaks
         /// first, like the XML previewer does: see CodeReflow.
         var reflowsMinified = false
+        /// PHP: `#[` opens an attribute, not a comment.
+        var hashAttributes = false
 
         /// No colour at all, just the gutter. For text we know nothing about.
         static let plain = Syntax()
@@ -274,6 +276,7 @@ enum PlainTextRenderer {
     private static func startsComment(_ prefix: [Unit], _ c: [Unit], at i: Int,
                                       _ lineStart: Int, _ syntax: Syntax) -> Bool {
         guard matches(prefix, c, at: i) else { return false }
+        if syntax.hashAttributes, prefix == [unit("#")], i + 1 < c.count, c[i + 1] == unit("[") { return false }
         if syntax.commentsOnlyAtLineStart { return i == lineStart }
         guard i > 0 else { return true }
         let before = c[i - 1]

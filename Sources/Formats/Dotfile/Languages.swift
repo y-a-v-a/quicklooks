@@ -29,7 +29,7 @@ extension PlainTextRenderer.Syntax {
         reflowsMinified: true)
 
     /// `$variables` use the shell rule; `#` comments only after a space,
-    /// as everywhere here.
+    /// as everywhere here, and not before a `[`: that is an attribute.
     static let php = Self(
         lineComments: ["//", "#"], blockComment: ("/*", "*/"), quotes: ["\"", "'", "`"],
         variables: true,
@@ -40,7 +40,8 @@ extension PlainTextRenderer.Syntax {
                    "const", "try", "catch", "finally", "throw", "echo", "print", "require",
                    "require_once", "include", "include_once", "array", "isset", "unset", "empty",
                    "null", "true", "false", "NULL", "TRUE", "FALSE", "instanceof", "yield",
-                   "declare", "global", "list", "and", "or", "xor", "insteadof"])
+                   "declare", "global", "list", "and", "or", "xor", "insteadof"],
+        hashAttributes: true)
 
     /// Keywords in upper and lower case, the two ways SQL is written.
     static let sql: Self = {
