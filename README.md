@@ -307,7 +307,8 @@ the files directly in it, folders below that show "--". The folder itself is
 read before the panel opens, its subfolders in the background, so a folder
 whose files iCloud has offloaded still opens at once. A subfolder with more
 than 200 items lists the first 200, and the folder itself its first 5,000; a
-last row says how many more there are. "Show hidden files" adds dotfiles, dimmed;
+last row says how many more there are. A folder with more than 100 subfolders
+lists fewer of each, 20,000 between them, so the list stays bounded. "Show hidden files" adds dotfiles, dimmed;
 `.DS_Store` never shows. Clicking a folder in the path copies its path,
 escaped for the shell (`My\ Files`), as dropping it on Terminal does.
 Buttons act on mouse down: Quick Look hands an extension a click's mouse up
