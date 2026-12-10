@@ -303,7 +303,8 @@ keep the built-in preview.
 **Folders** are shown like Finder's list view: icon, name and totals on top,
 Name, Date Modified, Size and Kind below, the path at the bottom. Each
 subfolder is shown open one level deep and no further; its size is the sum of
-the files directly in it, folders below that show "--". The folder itself is
+the files directly in it, folders below that show "--", and so does an app
+or other package: its size would take reading everything inside it. The folder itself is
 read before the panel opens, its subfolders in the background, so a folder
 whose files iCloud has offloaded still opens at once. A subfolder with more
 than 200 items lists the first 200, and the folder itself its first 5,000; a

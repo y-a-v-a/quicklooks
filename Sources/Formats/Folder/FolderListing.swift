@@ -11,7 +11,8 @@ struct FolderItem: Sendable {
     let date: Date?
     let kind: String
     /// A file's own size. A subfolder's is the sum of the files directly in
-    /// it; nil for folders one level down, whose contents are not read.
+    /// it; nil for folders one level down and for packages, whose contents
+    /// are not read: a package is one row, and has no size to show.
     var size: Int64?
     /// A subfolder's first items by name: see FolderListing. The counts
     /// are of everything in it.
