@@ -145,6 +145,8 @@ enum CodeReflow {
     /// A literal is one token, so nothing inside it is ever looked at again.
     private struct Lexer {
 
+        enum Brace { case block, object, functionExpression }
+
         struct State {
             var lineBreak = false       // since the last token; the start of the file counts as one
             var regex = true            // a `/` here starts a regex literal
@@ -152,7 +154,9 @@ enum CodeReflow {
             var afterDot = false
             var parens: [Bool] = []     // the open parens; true for an `if`, `while`, `for` or `with` header
             var block = true            // a `{` here opens a block, not an object literal
-            var braces: [Bool] = []     // the open braces; true where the `}` ends an expression
+            var statement = true        // a statement starts here, so a `function` here is a declaration
+            var braces: [Brace] = []    // the open braces
+            var ternaries = [0]         // the `?` still waiting for their `:`, for each open brace
             var functionParens: Int?    // the open parens at a function expression whose body is still to come
             var asyncExpression = false // the last token was an `async` where an expression starts
             var wholeStatement = false  // the last token was `break`, `continue` or `debugger`: a line break ends it
@@ -191,7 +195,7 @@ enum CodeReflow {
             }
 
             var end = i + 1, regex = true, word = "", afterDot = false, block = false, asyncExpression = false
-            var wholeStatement = false
+            var wholeStatement = false, statement = false
             switch ch {
             case "\"", "'":
                 end = endOfString(from: i)
@@ -206,17 +210,33 @@ enum CodeReflow {
                 s.parens.append(headerWords.contains(s.word))
             case ")":
                 regex = s.parens.popLast() ?? false
-                block = regex
+                (block, statement) = (regex, regex)
             case "{":
-                let body = s.functionParens == s.parens.count
-                if body { s.functionParens = nil }
-                s.braces.append(body || s.regex && !s.block)
-                block = true
+                var brace = s.regex && !s.block ? Brace.object : .block
+                if s.functionParens == s.parens.count { brace = .functionExpression; s.functionParens = nil }
+                s.braces.append(brace)
+                s.ternaries.append(0)
+                (block, statement) = (true, brace != .object)
             case "}":
-                regex = !(s.braces.popLast() ?? false)
-                block = regex
-            case ";", ":":                                   // after `:`, a labeled or `case` block
-                block = true
+                // A slash after a block starts a regex; after an object or a
+                // function expression it divides.
+                regex = (s.braces.popLast() ?? .block) == .block
+                if s.ternaries.count > 1 { s.ternaries.removeLast() }
+                (block, statement) = (regex, regex)
+            case ";":
+                (block, statement) = (true, true)
+            case "?" where at(i + 1) == "?":
+                end = i + 2
+            case "?" where at(i + 1) == "." && at(i + 2)?.properties.numericType == nil:
+                break
+            case "?":
+                s.ternaries[s.ternaries.count - 1] += 1
+            case ":":                                        // of a conditional, a property, or a label or `case`
+                if s.ternaries[s.ternaries.count - 1] > 0 {
+                    s.ternaries[s.ternaries.count - 1] -= 1
+                } else if s.braces.last != .object {
+                    (block, statement) = (true, true)
+                }
             case "=" where at(i + 1) == ">":
                 end = i + 2
                 block = true
@@ -241,9 +261,12 @@ enum CodeReflow {
                         if end - i <= 10, "a"..."z" ~= ch { word = String(String.UnicodeScalarView(c[i..<end])) }
                         regex = regexAfterWords.contains(word) || word == "of" && s.parens.last == true && !s.regex
                         block = word == "else" || word == "do"
+                        statement = block
                         wholeStatement = word == "break" || word == "continue" || word == "debugger"
-                        asyncExpression = word == "async" && s.regex && !s.block
-                        if word == "function", s.regex && !s.block || s.asyncExpression { s.functionParens = s.parens.count }
+                        // After `export default` it is a declaration all the same.
+                        let expression = s.regex && !s.statement && s.word != "default"
+                        asyncExpression = word == "async" && expression
+                        if word == "function", expression || s.asyncExpression { s.functionParens = s.parens.count }
                     }
                 }
             }
@@ -252,6 +275,7 @@ enum CodeReflow {
             s.word = word
             s.afterDot = afterDot
             s.block = block
+            s.statement = statement
             s.asyncExpression = asyncExpression
             s.wholeStatement = wholeStatement
             return end
@@ -279,7 +303,7 @@ enum CodeReflow {
                 if c[j] == "\\" { j += 2; continue }
                 if c[j] == "`" { return j + 1 }
                 if c[j] == "$", at(j + 1) == "{" {
-                    var s = State(block: false), level = 1         // an expression, not a statement
+                    var s = State(block: false, statement: false), level = 1         // an expression, not a statement
                     j += 2
                     while j < c.count {
                         let ch = c[j]
