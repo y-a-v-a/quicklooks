@@ -66,8 +66,8 @@ private struct LineWriter {
         if inHTMLComment { inline(c, from: 0, table: false, into: out); return }
         if let marker = trimmed.first, marker == "`" || marker == "~" {
             let run = trimmed.prefix { $0 == marker }.count
-            if run >= 3 {
-                let tag = trimmed.dropFirst(run).trimmingCharacters(in: .whitespaces)
+            let tag = trimmed.dropFirst(run).trimmingCharacters(in: .whitespaces)
+            if run >= 3, marker == "~" || !tag.contains("`") {
                 let language = tag.split(separator: " ").first.map(String.init)
                 fence = (marker, run, MarkdownCode.syntax(for: language))
                 inBlockComment = false

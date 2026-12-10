@@ -847,6 +847,10 @@ let commentedBlocks = render(.markdownSource, fixture("commented-blocks.md", "<!
 for line in ["---", "- item", "> quote", "# no", "-->"] {
     expectRun("Markdown source, \(line) inside an HTML comment is comment", commentedBlocks, "[comment] " + line)
 }
+let codeSpanLine = render(.markdownSource, fixture("code-span-line.md", "```hello```\n# After\n\n~~~a`b\ncode\n~~~\n"))
+expectRun("Markdown source, a backtick run with backticks after it is a code span", codeSpanLine, "[string] ```hello```")
+expectRun("Markdown source, a heading after such a code span is a heading", codeSpanLine, "[key*]  After")
+expectRun("Markdown source, a tilde fence may have a backtick in its tag", codeSpanLine, "[string] code")
 let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
 expectRendered("Markdown source keeps a fence header as written", fences,
                contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
