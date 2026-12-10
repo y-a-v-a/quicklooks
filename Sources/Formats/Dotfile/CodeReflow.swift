@@ -10,8 +10,8 @@ import Foundation
 /// one line past `maxLines` and says whether any code was left behind.
 ///
 /// Nothing is guessed. Whether a `/` divides or starts a regex follows from
-/// the token before it, except after a `}`, `await` or `yield`, where only
-/// a parser could tell. At such a slash, if a regex could end further on
+/// the token before it, except after a `}`, `await`, `yield` or the `of`
+/// of a `for` header, where only a parser could tell. At such a slash, if a regex could end further on
 /// its line, reflowing stops and the rest of the file is copied as it is:
 /// a wrong guess would break a line inside a literal. Of 150 minified
 /// bundles from installed apps, one has such a slash.
@@ -128,9 +128,6 @@ enum CodeReflow {
     private static let regexAfterWords: Set<String> = ["return", "typeof", "instanceof", "in", "case", "default",
                                                        "do", "else", "new", "delete", "void", "throw", "extends"]
 
-    /// After one of these in a `for` header, `of` is the name being declared.
-    private static let declarationWords: Set<String> = ["var", "let", "const", "using"]
-
     /// Words whose `(…)` is followed by a statement, so a `/` after it
     /// starts a regex too.
     private static let headerWords: Set<String> = ["if", "while", "for", "with"]
@@ -162,7 +159,7 @@ enum CodeReflow {
         struct State {
             var lineBreak = false       // since the last token; the start of the file counts as one
             var regex = true            // a `/` here starts a regex literal
-            var undecided = false       // a `/` here may start one or divide: after `}`, `await` or `yield`
+            var undecided = false       // a `/` here may start one or divide: after `}`, `await`, `yield`, a header's `of`
             var word = ""               // the last token, when a word that is not a property name
             var afterDot = false
             var parens: [Bool] = []     // the open parens; true for an `if`, `while`, `for` or `with` header
@@ -237,7 +234,11 @@ enum CodeReflow {
                 regex = false
             case "+" where at(i + 1) == "+", "-" where at(i + 1) == "-":
                 end = i + 2
-                regex = s.regex || s.undecided || s.lineBreak   // only a postfix one ends an expression
+                if s.undecided {
+                    (regex, undecided) = (false, true)      // `await++/2`: no surer than `await/2`
+                } else {
+                    regex = s.regex || s.lineBreak          // only a postfix one ends an expression
+                }
             case "." where at(i + 1) == "." && at(i + 2) == ".":
                 end = i + 3
             case "." where at(i + 1)?.properties.numericType != nil && at(i + 1)?.isASCII == true, "0"..."9":
@@ -254,13 +255,14 @@ enum CodeReflow {
                         if end - i <= 10, "a"..."z" ~= ch { word = String(String.UnicodeScalarView(c[i..<end])) }
                         if word == "await", s.word == "for" {
                             word = "for"                    // `for await (…)` is a header like `for (…)`
-                        } else if word == "await" || word == "yield" {
-                            (regex, undecided) = (false, true)  // keywords, or names in an old script
+                        } else if word == "await" || word == "yield" || word == "of" && s.parens.last == true {
+                            (regex, undecided) = (false, true)  // keywords here, or names
                         } else {
                             regex = regexAfterWords.contains(word)
-                                || word == "of" && s.parens.last == true && !s.regex && !declarationWords.contains(s.word)
                         }
+                        // A label may follow `break` and `continue` on their line.
                         wholeStatement = word == "break" || word == "continue" || word == "debugger"
+                            || s.wholeStatement && !s.lineBreak && s.word != "debugger"
                     }
                 }
             }

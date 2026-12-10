@@ -829,6 +829,10 @@ let undecided: [String] = [
     "const q=class{}/2;const r=/a{1,3}/;",
     "async function f(){await /a{1,3}/.test(x)}",
     "function*g(){yield/2/1;const r=/a{1,3}/}",
+    "for(const x of /a{1,3}/.exec(\"aaa\"))f(x);",
+    "async function f(){for await(const x of /a{1,3}/.exec(\"aaa\"))f(x)}",
+    "var await=4;const q=await++/2;const r=/a{1,3}/;",
+    "var yield=4;const q=yield--/2;const r=/a{1,3}/;",
 ]
 for (n, code) in undecided.enumerated() {
     let shown = render(.dotfile, fixture("undecided\(n).mjs", "first();" + code + calls))
@@ -836,15 +840,12 @@ for (n, code) in undecided.enumerated() {
     expectRendered("minified JavaScript is left as written from an undecided slash on: \(code)", shown,
                    contains: [String(code.suffix(14)) + "f(1);f(1);"])
 }
+expectRendered("minified JavaScript with a regex on the line after a labeled break or continue",
+               render(.dotfile, fixture("label.cjs", "outer:for(;;){if(a)break outer\n/a{1,3}/.test(\"aaa\");if(b)continue outer\n/b{2}/.test(b);x=1}" + calls)),
+               contains: ["/a{1,3}/.test(\"aaa\");\n", "/b{2}/.test(b);\n"])
 expectRendered("minified JavaScript with a division after a brace and no regex end on the line",
                render(.dotfile, fixture("divided.cjs", "const q={}/2;g();\n" + calls)),
                contains: ["const q={}/2;\n", "g();\n", "f(1);\n"])
-expectRendered("minified JavaScript with a regex in a for-await header",
-               render(.dotfile, fixture("forawait.mjs", "async function f(){for await(const x of /a{1,3}/.exec(\"aaa\"))f(x);}" + calls)),
-               contains: ["for await(const x of /a{1,3}/.exec(\"aaa\"))f(x);\n"])
-expectRendered("minified JavaScript with a regex after for-of",
-               render(.dotfile, fixture("forof.cjs", "for(const x of /a{1,3}/.exec(\"aaa\"))f(x);var of=4,z=of/2;var y=/b{2}/;" + calls)),
-               contains: ["for(const x of /a{1,3}/.exec(\"aaa\"))f(x);\n", "var y=/b{2}/;\n"])
 let longComment: String = "/*" + String(repeating: "c", count: 6000) + "*/"
 let blankLines: String = String(repeating: "{", count: 1000) + longComment + String(repeating: "\n", count: 1_000_000)
     + "x();" + String(repeating: "}", count: 1000)
