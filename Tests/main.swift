@@ -847,6 +847,11 @@ let commentedBlocks = render(.markdownSource, fixture("commented-blocks.md", "<!
 for line in ["---", "- item", "> quote", "# no", "-->"] {
     expectRun("Markdown source, \(line) inside an HTML comment is comment", commentedBlocks, "[comment] " + line)
 }
+let longMarkdown = fixture("long.md", "first\n\nsecond\n\nthird\n")
+expect("Markdown cut at its byte limit ends in the remainder note",
+       (try? MarkdownRenderer.render(url: longMarkdown, maxBytes: 10))?.string.hasSuffix("remainder not shown\n") == true)
+expect("Markdown read whole has no remainder note",
+       (try? MarkdownRenderer.render(url: longMarkdown))?.string.contains("remainder not shown") == false)
 let openingRule = render(.markdownSource, fixture("opening-rule.md", "---\n# Title\nkey: value\n"))
 expectRun("Markdown source, a first-line rule with no closing line is not front matter", openingRule, "[key*]  Title")
 let codeSpanLine = render(.markdownSource, fixture("code-span-line.md", "```hello```\n# After\n\n~~~a`b\ncode\n~~~\n"))

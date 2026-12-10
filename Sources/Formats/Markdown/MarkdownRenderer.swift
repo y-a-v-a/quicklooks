@@ -37,6 +37,7 @@ enum MarkdownRenderer {
             writer.write(parsed[range], intent: intent)
         }
         writer.finish()
+        text.writeFooter(into: out)
         return out
     }
 
