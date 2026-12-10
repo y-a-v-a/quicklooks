@@ -13,7 +13,8 @@ enum MarkdownSourceRenderer {
 
     static func render(url: URL, maxBytes: Int = 2 << 20, maxLines: Int = 5000) throws -> NSAttributedString {
         let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
-        var writer = LineWriter()
+        let closes = source.lines.dropFirst().contains { $0 == "---" || $0 == "..." }
+        var writer = LineWriter(hasFrontMatter: source.lines.first == "---" && closes)
         return source.document(url) { n, line, body in
             writer.write(Array(line), isFirst: n == 0, into: body)
         }
@@ -23,8 +24,9 @@ enum MarkdownSourceRenderer {
 /// Colours one line at a time and carries the few states that span lines.
 private struct LineWriter {
 
+    let hasFrontMatter: Bool
     private var inFrontMatter = false
-    private var fence: (marker: Character, length: Int, syntax: PlainTextRenderer.Syntax?)?
+    private var fence: (marker: Character, length: Int, quoted: Bool, syntax: PlainTextRenderer.Syntax?)?
     private var inBlockComment = false            // a /* */ inside a fence
     private var inHTMLComment = false
 
@@ -43,7 +45,7 @@ private struct LineWriter {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
 
         // --- front matter, only as the very first line ---
-        if isFirst, line == "---" { inFrontMatter = true; out.t(line, PreviewStyle.punct); return }
+        if isFirst, hasFrontMatter { inFrontMatter = true; out.t(line, PreviewStyle.punct); return }
         if inFrontMatter {
             if line == "---" || line == "..." { inFrontMatter = false; out.t(line, PreviewStyle.punct) }
             else { yaml(c, into: out) }
@@ -52,8 +54,12 @@ private struct LineWriter {
 
         // --- fenced code ---
         if let open = fence {
-            let run = trimmed.prefix { $0 == open.marker }.count
-            if run >= open.length, trimmed.dropFirst(run).allSatisfy(\.isWhitespace) {
+            var closer = Substring(trimmed)
+            while open.quoted, closer.first == ">" {
+                closer = closer.dropFirst().drop { $0 == " " || $0 == "\t" }
+            }
+            let run = closer.prefix { $0 == open.marker }.count
+            if run >= open.length, closer.dropFirst(run).allSatisfy(\.isWhitespace) {
                 fence = nil
                 out.t(line, PreviewStyle.punct)
             } else if let syntax = open.syntax {
@@ -64,25 +70,10 @@ private struct LineWriter {
             return
         }
         if inHTMLComment { inline(c, from: 0, table: false, into: out); return }
-        if let marker = trimmed.first, marker == "`" || marker == "~" {
-            let run = trimmed.prefix { $0 == marker }.count
-            if run >= 3 {
-                let tag = trimmed.dropFirst(run).trimmingCharacters(in: .whitespaces)
-                let language = tag.split(separator: " ").first.map(String.init)
-                fence = (marker, run, MarkdownCode.syntax(for: language))
-                inBlockComment = false
-                var end = c.count
-                while end > 0, c[end - 1].unicodeScalars.allSatisfy(CharacterSet.whitespaces.contains) { end -= 1 }
-                out.t(String(c[..<(end - tag.count)]), PreviewStyle.punct)
-                out.t(tag, PreviewStyle.tag)
-                out.t(String(c[end...]), PreviewStyle.punct)
-                return
-            }
-        }
-
         // --- block syntax at the start of the line ---
         var i = c.prefix { $0 == " " || $0 == "\t" }.count
         out.t(String(c[0..<i]), PreviewStyle.punct)
+        if openFence(c, at: i, quoted: false, into: out) { return }
 
         if i < c.count, c[i] == "#" {             // # Heading
             let hashes = c[i...].prefix { $0 == "#" }.count
@@ -94,6 +85,7 @@ private struct LineWriter {
         }
         if Self.isRule(trimmed) { out.t(String(c[i...]), PreviewStyle.punct); return }
 
+        let quoted = i < c.count && c[i] == ">"
         while i < c.count, c[i] == ">" {                         // > quote, > > nested
             var j = i + 1
             if j < c.count, c[j] == " " { j += 1 }
@@ -109,7 +101,29 @@ private struct LineWriter {
             out.t(String(c[i..<end]), PreviewStyle.literal)
             i = end
         }
+        if openFence(c, at: i, quoted: quoted, into: out) { return }
         inline(c, from: i, table: trimmed.hasPrefix("|"), into: out)
+    }
+
+    /// A fence opener at `i`, after the indentation, quote markers and list
+    /// marker of its line: ``` or ~~~, three or more, then the language.
+    /// A backtick fence cannot have a backtick after it: that is a code span.
+    private mutating func openFence(_ c: [Character], at i: Int, quoted: Bool,
+                                    into out: NSMutableAttributedString) -> Bool {
+        let start = i + c[i...].prefix { $0 == " " || $0 == "\t" }.count
+        guard start < c.count, c[start] == "`" || c[start] == "~" else { return false }
+        let marker = c[start]
+        let run = c[start...].prefix { $0 == marker }.count
+        let tag = String(c[(start + run)...]).trimmingCharacters(in: .whitespaces)
+        guard run >= 3, marker == "~" || !tag.contains("`") else { return false }
+        fence = (marker, run, quoted, MarkdownCode.syntax(for: tag.split(separator: " ").first.map(String.init)))
+        inBlockComment = false
+        var end = c.count
+        while end > 0, c[end - 1].unicodeScalars.allSatisfy(CharacterSet.whitespaces.contains) { end -= 1 }
+        out.t(String(c[i..<(end - tag.count)]), PreviewStyle.punct)
+        out.t(tag, PreviewStyle.tag)
+        out.t(String(c[end...]), PreviewStyle.punct)
+        return true
     }
 
     // MARK: inline

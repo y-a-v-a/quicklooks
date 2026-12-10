@@ -918,6 +918,22 @@ let commentedBlocks = render(.markdownSource, fixture("commented-blocks.md", "<!
 for line in ["---", "- item", "> quote", "# no", "-->"] {
     expectRun("Markdown source, \(line) inside an HTML comment is comment", commentedBlocks, "[comment] " + line)
 }
+let longMarkdown = fixture("long.md", "first\n\nsecond\n\nthird\n")
+expect("Markdown cut at its byte limit ends in the remainder note",
+       (try? MarkdownRenderer.render(url: longMarkdown, maxBytes: 10))?.string.hasSuffix("remainder not shown\n") == true)
+expect("Markdown read whole has no remainder note",
+       (try? MarkdownRenderer.render(url: longMarkdown))?.string.contains("remainder not shown") == false)
+let itemFence = render(.markdownSource, fixture("item-fence.md", "- ```swift\n  let a = 1\n  ```\n# After\n\n> ~~~\n> quoted\n> ~~~\n## Then\n\n~~~\n> ~~~\nstill code\n~~~\n"))
+expectRun("Markdown source, a fence on a list item\u{27}s first line has its language", itemFence, "[tag] swift")
+expectRun("Markdown source, a heading after a fence in a list item is a heading", itemFence, "[key*]  After")
+expectRun("Markdown source, a fence in a quote closes at its quoted closer", itemFence, "[key*]  Then")
+expectRun("Markdown source, a quoted closer does not close a fence outside a quote", itemFence, "[string] still code")
+let openingRule = render(.markdownSource, fixture("opening-rule.md", "---\n# Title\nkey: value\n"))
+expectRun("Markdown source, a first-line rule with no closing line is not front matter", openingRule, "[key*]  Title")
+let codeSpanLine = render(.markdownSource, fixture("code-span-line.md", "```hello```\n# After\n\n~~~a`b\ncode\n~~~\n"))
+expectRun("Markdown source, a backtick run with backticks after it is a code span", codeSpanLine, "[string] ```hello```")
+expectRun("Markdown source, a heading after such a code span is a heading", codeSpanLine, "[key*]  After")
+expectRun("Markdown source, a tilde fence may have a backtick in its tag", codeSpanLine, "[string] code")
 let fences = render(.markdownSource, fixture("fences.md","```swift  \nlet a = 1\n```\n\n  ~~~ python \t\npass\n  ~~~\n"))
 expectRendered("Markdown source keeps a fence header as written", fences,
                contains: ["```swift  \n", "  ~~~ python \t\n"], lacks: ["swswift"])
