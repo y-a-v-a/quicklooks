@@ -13,11 +13,12 @@ import Foundation
 /// minified JavaScript has none; `.jsx` files are never reflowed.
 enum CodeReflow {
 
-    /// True when some line is longer than `limit` characters.
+    /// True when some line is longer than `limit` characters. A line ends
+    /// where reflow takes it to end.
     static func isMinified(_ text: String, limit: Int = 5000) -> Bool {
         var current = 0
         for s in text.unicodeScalars {
-            if s == "\n" { current = 0 } else { current += 1; if current > limit { return true } }
+            if isLineBreak(s) { current = 0 } else { current += 1; if current > limit { return true } }
         }
         return false
     }
