@@ -111,6 +111,13 @@ enum PlainTextRenderer {
     }
 
     /// Colors one line and returns whether a block comment is still open.
+    /// For the Markdown previewer's fenced code blocks.
+    static func scanLine(_ line: String, _ syntax: Syntax, inBlock: Bool,
+                         into out: NSMutableAttributedString) -> Bool {
+        scanLine(line, syntax, Tokens(syntax), inBlock: inBlock, into: out)
+    }
+
+    /// Colors one line and returns whether a block comment is still open.
     ///
     /// The line goes in whole, as plain text, and tokens are then painted
     /// over it by range. One append per line instead of one per token.
