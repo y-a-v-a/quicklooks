@@ -847,6 +847,10 @@ expectRendered("minified JavaScript with a division after an object in a conditi
                contains: ["const r=/a{1,3}/;\n", "const o=/b{2}/;\n", "const m=/c{3}/;\n", "/d{4}/.test(c);\n"])
 expect("JavaScript with short lines ended by a separator is not minified",
        !CodeReflow.isMinified(String(repeating: "f(1);\u{2028}", count: 2000)) && CodeReflow.isMinified(String(repeating: "f(1);", count: 2000)))
+expectRendered("minified JavaScript with a key named function, and functions in parameters",
+               render(.dotfile, fixture("key.cjs", "const o={function:0};if(true){1}/a{1,3}/.test(\"aaa\");"
+                                        + "const n=function*g(a=function(){}){}/2;const m=/c{3}/;" + calls)),
+               contains: ["/a{1,3}/.test(\"aaa\");\n", "const m=/c{3}/;\n"])
 let nested: String = String(repeating: "{", count: 4999) + "0;" + String(repeating: "}", count: 4999)
 let nestedShown = render(.dotfile, fixture("nested.cjs", nested))
 expectRendered("minified JavaScript nested thousands deep still shows its code", nestedShown, contains: ["0;"], within: 1)

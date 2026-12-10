@@ -158,7 +158,12 @@ enum CodeReflow {
             var statement = true        // a statement starts here, so a `function` here is a declaration
             var braces: [Brace] = []    // the open braces
             var ternaries = [0]         // the `?` still waiting for their `:`, for each open brace
-            var functionParens: Int?    // the open parens at a function expression whose body is still to come
+            // A function expression is `function`, maybe `*` and a name, its
+            // parameters and its body, one right after the other: anything
+            // else in between and it was not one, as with a key named `function`.
+            var functionHead = false    // the last tokens were that `function`, `*` or name
+            var functionParens: [Int] = []  // the parens open outside each such function's parameters
+            var functionBody = false    // the last token closed such parameters
             var asyncExpression = false // the last token was an `async` where an expression starts
             var wholeStatement = false  // the last token was `break`, `continue` or `debugger`: a line break ends it
         }
@@ -196,7 +201,7 @@ enum CodeReflow {
             }
 
             var end = i + 1, regex = true, word = "", afterDot = false, block = false, asyncExpression = false
-            var wholeStatement = false, statement = false
+            var wholeStatement = false, statement = false, functionHead = false, functionBody = false
             switch ch {
             case "\"", "'":
                 end = endOfString(from: i)
@@ -208,13 +213,17 @@ enum CodeReflow {
                 let found = endOfRegex(from: i)
                 if found.closed { end = found.end; regex = false } else { regexBudget -= found.end - i }
             case "(":
+                if s.functionHead { s.functionParens.append(s.parens.count) }
                 s.parens.append(headerWords.contains(s.word))
             case ")":
                 regex = s.parens.popLast() ?? false
                 (block, statement) = (regex, regex)
+                while let open = s.functionParens.last, open >= s.parens.count {
+                    functionBody = open == s.parens.count
+                    s.functionParens.removeLast()
+                }
             case "{":
-                var brace = s.regex && !s.block ? Brace.object : .block
-                if s.functionParens == s.parens.count { brace = .functionExpression; s.functionParens = nil }
+                let brace = s.functionBody ? Brace.functionExpression : s.regex && !s.block ? .object : .block
                 s.braces.append(brace)
                 s.ternaries.append(0)
                 (block, statement) = (true, brace != .object)
@@ -238,6 +247,8 @@ enum CodeReflow {
                 } else if s.braces.last != .object {
                     (block, statement) = (true, true)
                 }
+            case "*" where s.functionHead:
+                functionHead = true
             case "=" where at(i + 1) == ">":
                 end = i + 2
                 block = true
@@ -267,7 +278,7 @@ enum CodeReflow {
                         // After `export default` it is a declaration all the same.
                         let expression = s.regex && !s.statement && s.word != "default"
                         asyncExpression = word == "async" && expression
-                        if word == "function", expression || s.asyncExpression { s.functionParens = s.parens.count }
+                        functionHead = s.functionHead || word == "function" && (expression || s.asyncExpression)
                     }
                 }
             }
@@ -277,6 +288,8 @@ enum CodeReflow {
             s.afterDot = afterDot
             s.block = block
             s.statement = statement
+            s.functionHead = functionHead
+            s.functionBody = functionBody
             s.asyncExpression = asyncExpression
             s.wholeStatement = wholeStatement
             return end
