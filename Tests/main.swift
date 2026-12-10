@@ -817,12 +817,31 @@ expectRendered("minified JavaScript with Unicode line separators",
 expectRendered("minified JavaScript with a hashbang and HTML-like comments",
                render(.dotfile, fixture("html.cjs", "#!/usr/bin/env node --title=a;b\nx=1;<!-- a;{b}\ny=2\n--> c;{d}\n" + calls)),
                contains: ["#!/usr/bin/env node --title=a;b\n", "<!-- a;{b}\n", "--> c;{d}\n"])
-expectRendered("minified JavaScript with a division after an object or function expression",
-               render(.dotfile, fixture("braces.cjs", "const q={}/2;const r=/a{1,3}/;const p={a:1}/2;const o=/b{2}/;"
-                                        + "const n=function(){}/2;const m=/c{3}/;if(a){b()}/d{4}/.test(c);"
-                                        + "const l=async function(){}/2;const k=/e{5}/;" + calls)),
-               contains: ["const r=/a{1,3}/;\n", "const o=/b{2}/;\n", "const m=/c{3}/;\n", "/d{4}/.test(c);\n",
-                          "const k=/e{5}/;\n"])
+let undecided: [String] = [
+    "const q={}/2;const r=/a{1,3}/;",
+    "const n=function(){}/2;const m=/c{3}/;",
+    "const l=async function(){}/2;const k=/e{5}/;",
+    "if(a){b()}/d{4}/.test(c);",
+    "function f(){const s=`${{}/2}`;1/2}const t=`a;b`;",
+    "export default function(){}/a{1,3}/.test(\"aaa\");",
+    "const q=a?b:{}/2;const r=/a{1,3}/;",
+    "const o={function:0};if(true){1}/a{1,3}/.test(\"aaa\");",
+    "const q=class{}/2;const r=/a{1,3}/;",
+    "async function f(){await /a{1,3}/.test(x)}",
+    "function*g(){yield/2/1;const r=/a{1,3}/}",
+]
+for (n, code) in undecided.enumerated() {
+    let shown = render(.dotfile, fixture("undecided\(n).mjs", "first();" + code + calls))
+    expectRendered("minified JavaScript is reflowed up to an undecided slash: \(code)", shown, contains: ["first();\n"])
+    expectRendered("minified JavaScript is left as written from an undecided slash on: \(code)", shown,
+                   contains: [String(code.suffix(14)) + "f(1);f(1);"])
+}
+expectRendered("minified JavaScript with a division after a brace and no regex end on the line",
+               render(.dotfile, fixture("divided.cjs", "const q={}/2;g();\n" + calls)),
+               contains: ["const q={}/2;\n", "g();\n", "f(1);\n"])
+expectRendered("minified JavaScript with a regex in a for-await header",
+               render(.dotfile, fixture("forawait.mjs", "async function f(){for await(const x of /a{1,3}/.exec(\"aaa\"))f(x);}" + calls)),
+               contains: ["for await(const x of /a{1,3}/.exec(\"aaa\"))f(x);\n"])
 expectRendered("minified JavaScript with a regex after for-of",
                render(.dotfile, fixture("forof.cjs", "for(const x of /a{1,3}/.exec(\"aaa\"))f(x);var of=4,z=of/2;var y=/b{2}/;" + calls)),
                contains: ["for(const x of /a{1,3}/.exec(\"aaa\"))f(x);\n", "var y=/b{2}/;\n"])
@@ -835,22 +854,8 @@ expectRendered("JavaScript with deep nesting and a million blank lines",
 expectRendered("minified JavaScript with a regex on the line after debugger, break or continue",
                render(.dotfile, fixture("asi.cjs", "debugger\n/a{1,3}/.test(\"aaa\");for(;;){if(a)break\n/b{2}/.test(b);if(c)continue\n/c{3}/.test(c)}" + calls)),
                contains: ["/a{1,3}/.test(\"aaa\");\n", "/b{2}/.test(b);\n", "/c{3}/.test(c)\n"])
-expectRendered("minified JavaScript with an object divided inside a template",
-               render(.dotfile, fixture("interpolated-object.cjs", "function f(){const s=`${{}/2}`;1/2}const t=`a;b`;" + calls)),
-               contains: ["const t=`a;b`;\n"])
-expectRendered("minified JavaScript with a regex after an exported default function",
-               render(.dotfile, fixture("default.mjs", "export default function(){}/a{1,3}/.test(\"aaa\");" + calls)),
-               contains: ["/a{1,3}/.test(\"aaa\");\n"])
-expectRendered("minified JavaScript with a division after an object in a conditional, a property or an arrow function",
-               render(.dotfile, fixture("colon.cjs", "const q=a?b:{}/2;const r=/a{1,3}/;const p={a:{}/2,b:function(){}/2};const o=/b{2}/;"
-                                        + "const n=x=>function(){}/2;const m=/c{3}/;l:{break l}/d{4}/.test(c);" + calls)),
-               contains: ["const r=/a{1,3}/;\n", "const o=/b{2}/;\n", "const m=/c{3}/;\n", "/d{4}/.test(c);\n"])
 expect("JavaScript with short lines ended by a separator is not minified",
        !CodeReflow.isMinified(String(repeating: "f(1);\u{2028}", count: 2000)) && CodeReflow.isMinified(String(repeating: "f(1);", count: 2000)))
-expectRendered("minified JavaScript with a key named function, and functions in parameters",
-               render(.dotfile, fixture("key.cjs", "const o={function:0};if(true){1}/a{1,3}/.test(\"aaa\");"
-                                        + "const n=function*g(a=function(){}){}/2;const m=/c{3}/;" + calls)),
-               contains: ["/a{1,3}/.test(\"aaa\");\n", "const m=/c{3}/;\n"])
 let nested: String = String(repeating: "{", count: 4999) + "0;" + String(repeating: "}", count: 4999)
 let nestedShown = render(.dotfile, fixture("nested.cjs", nested))
 expectRendered("minified JavaScript nested thousands deep still shows its code", nestedShown, contains: ["0;"], within: 1)

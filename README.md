@@ -245,7 +245,9 @@ BuildKit heredocs (`RUN <<EOF`), whose bodies are literal, and the
 strings highlighted. Python, SQL, PHP and JavaScript also get their keywords.
 Minified JavaScript, with a line over 5,000 characters, gets line breaks after
 `;`, `{` and `}` first, like minified XML, with strings, comments and regex
-literals left whole; the header says so. A `.jsx` file is left as it is, since
+literals left whole; the header says so. Where only a parser could tell a regex
+from a division (a slash after `}`, `await` or `yield` with another slash
+further on the line), nothing is guessed: the rest is shown as it is. A `.jsx` file is left as it is, since
 a line break inside JSX text would change that text. JSX in a `.js` file is
 not recognized: a minifier compiles it away first, so a minified file has none.
 
