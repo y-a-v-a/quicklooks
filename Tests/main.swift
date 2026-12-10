@@ -832,6 +832,9 @@ let undecided: [String] = [
     "for(const x of /a{1,3}/.exec(\"aaa\"))f(x);",
     "async function f(){for await(const x of /a{1,3}/.exec(\"aaa\"))f(x)}",
     "var await=4;const q=await++/2;const r=/a{1,3}/;",
+    "var x\n/a{1,3}/.test(\"aaa\");",
+    "import \"fs\"\n/a{1,3}/.test(\"aaa\");",
+    "let y=1\n/2/1;const r=/a{1,3}/;",
     "var yield=4;const q=yield--/2;const r=/a{1,3}/;",
 ]
 for (n, code) in undecided.enumerated() {

@@ -11,7 +11,8 @@ import Foundation
 ///
 /// Nothing is guessed. Whether a `/` divides or starts a regex follows from
 /// the token before it, except after a `}`, `await`, `yield` or the `of`
-/// of a `for` header, where only a parser could tell. At such a slash, if a regex could end further on
+/// of a `for` header, and at the start of a line after a name or value,
+/// where only a parser could tell. At such a slash, if a regex could end further on
 /// its line, reflowing stops and the rest of the file is copied as it is:
 /// a wrong guess would break a line inside a literal. Of 150 minified
 /// bundles from installed apps, one has such a slash.
@@ -212,13 +213,13 @@ enum CodeReflow {
             case "`":
                 end = nesting < 32 ? endOfTemplate(from: i, nesting: nesting) : c.count
                 regex = false
-            case "/" where s.regex || s.undecided || s.wholeStatement && s.lineBreak:
+            case "/" where s.regex || s.undecided || s.lineBreak:
                 guard regexBudget > 0 else { gaveUp = true; return c.count }
                 let found = endOfRegex(from: i)
                 if !found.closed {
                     regexBudget -= found.end - i            // no regex ends on this line: a division
-                } else if s.undecided {
-                    gaveUp = true
+                } else if s.undecided || !s.regex && !s.wholeStatement {
+                    gaveUp = true         // on a new line: the one before may have ended, as in `var x`
                     return c.count
                 } else {
                     end = found.end
