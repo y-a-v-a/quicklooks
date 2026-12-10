@@ -847,6 +847,8 @@ let commentedBlocks = render(.markdownSource, fixture("commented-blocks.md", "<!
 for line in ["---", "- item", "> quote", "# no", "-->"] {
     expectRun("Markdown source, \(line) inside an HTML comment is comment", commentedBlocks, "[comment] " + line)
 }
+let openingRule = render(.markdownSource, fixture("opening-rule.md", "---\n# Title\nkey: value\n"))
+expectRun("Markdown source, a first-line rule with no closing line is not front matter", openingRule, "[key*]  Title")
 let codeSpanLine = render(.markdownSource, fixture("code-span-line.md", "```hello```\n# After\n\n~~~a`b\ncode\n~~~\n"))
 expectRun("Markdown source, a backtick run with backticks after it is a code span", codeSpanLine, "[string] ```hello```")
 expectRun("Markdown source, a heading after such a code span is a heading", codeSpanLine, "[key*]  After")

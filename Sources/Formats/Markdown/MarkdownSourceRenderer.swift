@@ -13,7 +13,8 @@ enum MarkdownSourceRenderer {
 
     static func render(url: URL, maxBytes: Int = 2 << 20, maxLines: Int = 5000) throws -> NSAttributedString {
         let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
-        var writer = LineWriter()
+        let closes = source.lines.dropFirst().contains { $0 == "---" || $0 == "..." }
+        var writer = LineWriter(hasFrontMatter: source.lines.first == "---" && closes)
         return source.document(url) { n, line, body in
             writer.write(Array(line), isFirst: n == 0, into: body)
         }
@@ -23,6 +24,7 @@ enum MarkdownSourceRenderer {
 /// Colours one line at a time and carries the few states that span lines.
 private struct LineWriter {
 
+    let hasFrontMatter: Bool
     private var inFrontMatter = false
     private var fence: (marker: Character, length: Int, syntax: PlainTextRenderer.Syntax?)?
     private var inBlockComment = false            // a /* */ inside a fence
@@ -43,7 +45,7 @@ private struct LineWriter {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
 
         // --- front matter, only as the very first line ---
-        if isFirst, line == "---" { inFrontMatter = true; out.t(line, PreviewStyle.punct); return }
+        if isFirst, hasFrontMatter { inFrontMatter = true; out.t(line, PreviewStyle.punct); return }
         if inFrontMatter {
             if line == "---" || line == "..." { inFrontMatter = false; out.t(line, PreviewStyle.punct) }
             else { yaml(c, into: out) }
