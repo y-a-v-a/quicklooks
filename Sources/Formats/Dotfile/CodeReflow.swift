@@ -36,17 +36,20 @@ enum CodeReflow {
         // arguments, as in `(function(){…})()`, still breaks after `;`.
         var levels: [Int] = []
         var atLineStart = true
+        var indent = 0                  // the spaces on the line while it is still empty
 
         /// Starts a new line, or re-indents the current one if it is still
         /// empty, as when two `}` follow each other.
         func newline() {
             if atLineStart {
-                while out.last == " " { out.removeLast() }
+                if indent == depth * 2 { return }
+                out.removeLast(indent)
             } else {
                 out.append("\n")
                 lines += 1
             }
-            out.append(contentsOf: repeatElement(" ", count: depth * 2))
+            indent = depth * 2
+            out.append(contentsOf: repeatElement(" ", count: indent))
             atLineStart = true
         }
         func emit(_ from: Int, _ to: Int) {

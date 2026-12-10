@@ -826,6 +826,12 @@ expectRendered("minified JavaScript with a division after an object or function 
 expectRendered("minified JavaScript with a regex after for-of",
                render(.dotfile, fixture("forof.cjs", "for(const x of /a{1,3}/.exec(\"aaa\"))f(x);var of=4,z=of/2;var y=/b{2}/;" + calls)),
                contains: ["for(const x of /a{1,3}/.exec(\"aaa\"))f(x);\n", "var y=/b{2}/;\n"])
+let longComment: String = "/*" + String(repeating: "c", count: 6000) + "*/"
+let blankLines: String = String(repeating: "{", count: 1000) + longComment + String(repeating: "\n", count: 1_000_000)
+    + "x();" + String(repeating: "}", count: 1000)
+expectRendered("JavaScript with deep nesting and a million blank lines",
+               render(.dotfile, fixture("blank.cjs", blankLines)),
+               contains: ["x();"], within: 2)
 expectRendered("minified JavaScript with an escaped name",
                render(.dotfile, fixture("escaped.cjs", "var \\u{61}bc=1;" + calls)),
                contains: ["var \\u{61}bc=1;\n"])
