@@ -245,8 +245,9 @@ BuildKit heredocs (`RUN <<EOF`), whose bodies are literal, and the
 strings highlighted. Python, SQL, PHP and JavaScript also get their keywords.
 Minified JavaScript, with a line over 5,000 characters, gets line breaks after
 `;`, `{` and `}` first, like minified XML, with strings, comments and regex
-literals left whole; the header says so. JSX is left as it is, since a line
-break inside its text would change that text.
+literals left whole; the header says so. A `.jsx` file is left as it is, since
+a line break inside JSX text would change that text. JSX in a `.js` file is
+not recognized: a minifier compiles it away first, so a minified file has none.
 
 **Property lists** are XML, so they are highlighted like markup, with the text
 inside `<key>`, `<string>`, `<integer>`, `<real>` and `<date>` coloured by

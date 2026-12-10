@@ -8,6 +8,9 @@ import Foundation
 /// `}`, indented by brace depth. Strings, template literals, comments and
 /// regex literals are copied untouched, so nothing inside them moves. Stops
 /// one line past `maxLines` and says whether any code was left behind.
+///
+/// JSX is not read. A minifier compiles it away before it joins lines, so
+/// minified JavaScript has none; `.jsx` files are never reflowed.
 enum CodeReflow {
 
     /// True when some line is longer than `limit` characters.
