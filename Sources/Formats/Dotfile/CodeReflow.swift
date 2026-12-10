@@ -143,6 +143,9 @@ enum CodeReflow {
             var word = ""               // the last token, when a word that is not a property name
             var afterDot = false
             var parens: [Bool] = []     // the open parens; true for an `if`, `while`, `for` or `with` header
+            var block = true            // a `{` here opens a block, not an object literal
+            var braces: [Bool] = []     // the open braces; true where the `}` ends an expression
+            var functionParens: Int?    // the open parens at a function expression whose body is still to come
         }
 
         let c: [Unicode.Scalar]
@@ -177,7 +180,7 @@ enum CodeReflow {
                 return end
             }
 
-            var end = i + 1, regex = true, word = "", afterDot = false
+            var end = i + 1, regex = true, word = "", afterDot = false, block = false
             switch ch {
             case "\"", "'":
                 end = endOfString(from: i)
@@ -192,6 +195,20 @@ enum CodeReflow {
                 s.parens.append(headerWords.contains(s.word))
             case ")":
                 regex = s.parens.popLast() ?? false
+                block = regex
+            case "{":
+                let body = s.functionParens == s.parens.count
+                if body { s.functionParens = nil }
+                s.braces.append(body || s.regex && !s.block)
+                block = true
+            case "}":
+                regex = !(s.braces.popLast() ?? false)
+                block = regex
+            case ";", ":":                                   // after `:`, a labeled or `case` block
+                block = true
+            case "=" where at(i + 1) == ">":
+                end = i + 2
+                block = true
             case "]":
                 regex = false
             case "+" where at(i + 1) == "+", "-" where at(i + 1) == "-":
@@ -211,7 +228,9 @@ enum CodeReflow {
                         regex = false
                     } else {
                         if end - i <= 10, "a"..."z" ~= ch { word = String(String.UnicodeScalarView(c[i..<end])) }
-                        regex = regexAfterWords.contains(word)
+                        regex = regexAfterWords.contains(word) || word == "of" && s.parens.last == true && !s.regex
+                        block = word == "else" || word == "do"
+                        if word == "function", s.regex, !s.block { s.functionParens = s.parens.count }
                     }
                 }
             }
@@ -219,6 +238,7 @@ enum CodeReflow {
             s.regex = regex
             s.word = word
             s.afterDot = afterDot
+            s.block = block
             return end
         }
 
