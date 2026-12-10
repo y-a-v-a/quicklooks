@@ -847,6 +847,8 @@ let commentedBlocks = render(.markdownSource, fixture("commented-blocks.md", "<!
 for line in ["---", "- item", "> quote", "# no", "-->"] {
     expectRun("Markdown source, \(line) inside an HTML comment is comment", commentedBlocks, "[comment] " + line)
 }
+expect("Markdown keeps two hard breaks in a row",
+       (try? MarkdownRenderer.render(url: fixture("breaks.md", "a\\\n\\\nb\n")))?.string.contains("a\u{2028}\u{2028}b") == true)
 let longMarkdown = fixture("long.md", "first\n\nsecond\n\nthird\n")
 expect("Markdown cut at its byte limit ends in the remainder note",
        (try? MarkdownRenderer.render(url: longMarkdown, maxBytes: 10))?.string.hasSuffix("remainder not shown\n") == true)

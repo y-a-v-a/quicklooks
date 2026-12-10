@@ -306,8 +306,9 @@ private struct BlockWriter {
         for run in text.runs {
             var s = String(text[run.range].characters)
             let intent = run.inlinePresentationIntent ?? []
-            if intent.contains(.lineBreak) { s = "\u{2028}" }      // new line, same paragraph
-            if intent.contains(.softBreak) { s = " " }
+            // Breaks that follow each other share a run: one for each.
+            if intent.contains(.lineBreak) { s = String(repeating: "\u{2028}", count: s.count) }   // new line, same paragraph
+            if intent.contains(.softBreak) { s = String(repeating: " ", count: s.count) }
 
             var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: paragraph]
             var traits: NSFontDescriptor.SymbolicTraits = []
