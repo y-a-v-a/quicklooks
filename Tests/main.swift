@@ -857,6 +857,13 @@ expectRun("Markdown source, a fence on a list item\u{27}s first line has its lan
 expectRun("Markdown source, a heading after a fence in a list item is a heading", itemFence, "[key*]  After")
 expectRun("Markdown source, a fence in a quote closes at its quoted closer", itemFence, "[key*]  Then")
 expectRun("Markdown source, a quoted closer does not close a fence outside a quote", itemFence, "[string] still code")
+let sameAsPreview = render(.markdownSource, fixture("code-lines.md", "    ~~~\n    indented\n\n# One\n\n> ~~~\n> > ~~~\n> quoted\n> ~~~\n\n# Two\n\n1. item\n\n   ```\n   in item\n   ```\n# Three\n\n```\nunclosed\n# code\n"))
+for title in ["One", "Two", "Three"] {
+    expectRun("Markdown source, heading \(title) after a code block is a heading", sameAsPreview, "[key*]  " + title)
+}
+expectRun("Markdown source, a fence indented four columns is an indented code block", sameAsPreview, "[string]     ~~~")
+expectRun("Markdown source, a deeper quoted fence line is code in a quoted fence", sameAsPreview, "[string] > > ~~~")
+expectRun("Markdown source, an unclosed fence is code to the end", sameAsPreview, "[string] # code")
 let openingRule = render(.markdownSource, fixture("opening-rule.md", "---\n# Title\nkey: value\n"))
 expectRun("Markdown source, a first-line rule with no closing line is not front matter", openingRule, "[key*]  Title")
 let codeSpanLine = render(.markdownSource, fixture("code-span-line.md", "```hello```\n# After\n\n~~~a`b\ncode\n~~~\n"))
