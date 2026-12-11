@@ -395,6 +395,29 @@ rendered.
 The view controllers and the plists are not covered. Check those by installing
 and pressing space on the samples.
 
+## Versioning
+
+The project follows [Semantic Versioning](https://semver.org). The version
+lives in the `VERSION` file, and the build writes it into the `Info.plist` of
+the app and of every extension. `./build-quicklooks.sh --version` prints it.
+
+While the version is below 1.0.0, a minor bump (0.1.0 → 0.2.0) may change
+behavior, such as which file types are claimed or how the config file is read.
+A patch bump (0.1.0 → 0.1.1) only fixes bugs.
+
+To release, change `VERSION`, commit, and tag the commit with the same number
+prefixed with `v`:
+
+```sh
+echo 0.2.0 > VERSION
+git commit -am "Release 0.2.0"
+git tag -a v0.2.0 -m "v0.2.0"
+git push origin main v0.2.0
+```
+
+A pre-release such as `0.2.0-rc.1` is accepted in `VERSION`. macOS allows
+only three numbers in a bundle version, so the plists then say `0.2.0`.
+
 ## Adding an extension
 
 To preview another undeclared extension, add it to `CONFIG_EXTS` or

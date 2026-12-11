@@ -39,6 +39,9 @@
 #   ./build-quicklooks.sh              build + install to ~/Applications
 #   ./build-quicklooks.sh --build-only build into ./build, do not install
 #   ./build-quicklooks.sh --uninstall  remove the installed app
+#   ./build-quicklooks.sh --version    print the version and stop
+#
+# The version comes from the VERSION file and follows semver.org.
 #
 set -euo pipefail
 
@@ -47,6 +50,15 @@ APP_ID="nl.vincentbruijn.devquicklook"
 MIN_MACOS="13.0"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+SEMVER_NUM='(0|[1-9][0-9]*)'
+SEMVER_RE="^${SEMVER_NUM}\\.${SEMVER_NUM}\\.${SEMVER_NUM}(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?\$"
+VERSION="$(tr -d '[:space:]' < "$HERE/VERSION" 2>/dev/null || true)"
+if ! [[ "$VERSION" =~ $SEMVER_RE ]]; then
+  echo "VERSION must hold a semantic version such as 0.1.0, found: '${VERSION}'" >&2
+  exit 1
+fi
+BUNDLE_VERSION="${VERSION%%[-+]*}"
 SRC="$HERE/Sources"
 BUILD="$HERE/build"
 DEST="$HOME/Applications/${APP_NAME}.app"
@@ -104,6 +116,10 @@ unregister() {
 
 INSTALL=1
 case "${1:-}" in
+  --version)
+    echo "$VERSION"
+    exit 0
+    ;;
   --uninstall)
     unregister "$DEST"
     unregister "$LEGACY"
@@ -163,9 +179,9 @@ for spec in "${EXTENSIONS[@]}"; do
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>${BUNDLE_VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${BUNDLE_VERSION}</string>
     <key>LSMinimumSystemVersion</key>
     <string>${MIN_MACOS}</string>
     <key>NSExtension</key>
@@ -227,9 +243,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>${BUNDLE_VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${BUNDLE_VERSION}</string>
     <key>LSMinimumSystemVersion</key>
     <string>${MIN_MACOS}</string>
     <key>NSHighResolutionCapable</key>
