@@ -86,6 +86,11 @@ private struct LineWriter {
     private var inBlockComment = false            // a /* */ inside a code block
     private var inHTMLComment = false
 
+    init(frontMatterLines: Int, code: [Int: MarkdownSourceRenderer.CodeLine]) {
+        self.frontMatterLines = frontMatterLines
+        self.code = code
+    }
+
     private static let mono = PreviewStyle.mono
     private static let bold = PreviewStyle.monoBold
     private static let italic = withTraits(PreviewStyle.mono, .italic)
