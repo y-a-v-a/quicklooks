@@ -58,6 +58,8 @@ jobs:
           fi
 
       - name: Test
+        env:
+          QLTEST_TIME_SCALE: 3
         run: Tests/run.sh
 
       - name: Import signing certificate

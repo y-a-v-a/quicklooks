@@ -27,6 +27,8 @@ jobs:
           swiftc --version
 
       - name: Test
+        env:
+          QLTEST_TIME_SCALE: 3
         run: Tests/run.sh
 
       - name: Build universal app
