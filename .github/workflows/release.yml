@@ -1,0 +1,145 @@
+name: Release
+
+# A pushed tag vX.Y.Z builds the app and publishes a GitHub release with the
+# packages. Started by hand, or by a pull request that changes this workflow
+# or the scripts, it builds the same packages and keeps them as a workflow
+# artifact without publishing anything.
+#
+# Signing and notarization run when these repository secrets exist:
+#
+#   MACOS_CERTIFICATE_P12        Developer ID Application certificate with its
+#                                private key, exported as .p12, base64 encoded
+#   MACOS_CERTIFICATE_PASSWORD   password of that .p12
+#   NOTARY_KEY_P8                contents of the App Store Connect API key file
+#   NOTARY_KEY_ID                key ID of that API key
+#   NOTARY_ISSUER_ID             issuer ID of that API key
+#
+# Without them the app is signed ad hoc and the release says so.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      HAS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && secrets.MACOS_CERTIFICATE_PASSWORD != '' }}
+      HAS_NOTARY_KEY: ${{ secrets.NOTARY_KEY_P8 != '' && secrets.NOTARY_KEY_ID != '' && secrets.NOTARY_ISSUER_ID != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag matches VERSION
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(./build-quicklooks.sh --version)"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match VERSION $version"
+            exit 1
+          fi
+
+      - name: Test
+        env:
+          QLTEST_TIME_SCALE: 3
+        run: Tests/run.sh
+
+      - name: Import signing certificate
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s \
+            -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity="$(security find-identity -v -p codesigning "$keychain" \
+            | awk -F'"' '/Developer ID Application/ { print $2; exit }')"
+          if [ -z "$identity" ]; then
+            echo "::error::No Developer ID Application identity in the certificate"
+            exit 1
+          fi
+          echo "CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Build universal app
+        env:
+          ARCHS: arm64 x86_64
+        run: |
+          ./build-quicklooks.sh --build-only
+          lipo -archs build/DevQuickLook.app/Contents/MacOS/DevQuickLook
+          codesign -dv build/DevQuickLook.app 2>&1 | grep -E '^(Signature|Authority|TeamIdentifier|flags)' || true
+
+      - name: Notarize
+        if: env.HAS_CERTIFICATE == 'true' && env.HAS_NOTARY_KEY == 'true'
+        env:
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          export NOTARY_KEY_PATH="$RUNNER_TEMP/notary-key.p8"
+          printf '%s\n' "$NOTARY_KEY_P8" > "$NOTARY_KEY_PATH"
+          scripts/notarize.sh
+          rm "$NOTARY_KEY_PATH"
+          echo "NOTARIZED=true" >> "$GITHUB_ENV"
+
+      - name: Package
+        run: scripts/package.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DevQuickLook-release-${{ github.sha }}
+          path: build/dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=()
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          if [ "${NOTARIZED:-}" = "true" ]; then
+            notes="Signed with a Developer ID certificate and notarized by Apple."
+          else
+            notes="**These downloads are not notarized.** macOS blocks them when opened from a download. Building from source with \`./build-quicklooks.sh\` avoids that; see the README."
+          fi
+          gh release create "$TAG" build/dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$TAG" \
+            --notes "$notes" \
+            --generate-notes \
+            "${flags[@]}"
+
+      - name: Remove signing keychain
+        if: always() && env.HAS_CERTIFICATE == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true

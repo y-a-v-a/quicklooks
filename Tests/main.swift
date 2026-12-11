@@ -283,6 +283,9 @@ func brief(_ text: String) -> String {
     String(text.prefix(240)).replacingOccurrences(of: "\n", with: "\u{23CE}")
 }
 
+/// QLTEST_TIME_SCALE stretches every `within` limit, for a slower shared machine.
+let timeScale = max(1, Double(ProcessInfo.processInfo.environment["QLTEST_TIME_SCALE"] ?? "") ?? 1)
+
 func expectRendered(_ name: String, _ outcome: Outcome, contains: [String] = [], lacks: [String] = [],
                     within seconds: Double? = nil) {
     guard outcome.rendered else { return expect(name, false, outcome.summary) }
@@ -295,7 +298,7 @@ func expectRendered(_ name: String, _ outcome: Outcome, contains: [String] = [],
     }
     if let seconds {
         let took = outcome.renderSeconds ?? outcome.seconds
-        expect("\(name): within \(seconds) s", took <= seconds, "took \(String(format: "%.2f", took)) s")
+        expect("\(name): within \(seconds) s", took <= seconds * timeScale, "took \(String(format: "%.2f", took)) s")
     }
     if contains.isEmpty, lacks.isEmpty, seconds == nil { expect(name, true) }
 }
