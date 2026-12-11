@@ -1,0 +1,128 @@
+[punct] sample.py
+[dim]   •  28 lines  •  693 bytes\n\n 1  
+[comment] #!/usr/bin/env python3
+[punct] \n
+[dim]  2  
+[comment] """Module docstring spanning lines.
+[punct] \n
+[dim]  3  
+[punct] \n
+[dim]  4  
+[comment] It mentions def, class and return, which must not be coloured as keywords,
+[punct] \n
+[dim]  5  
+[comment] and a # that is not a comment.
+[punct] \n
+[dim]  6  
+[comment] """
+[punct] \n
+[dim]  7  
+[literal] from
+[plain]  dataclasses 
+[literal] import
+[plain]  dataclass
+[punct] \n
+[dim]  8  
+[punct] \n
+[dim]  9  
+[plain] TIMEOUT = 
+[number] 30
+[plain]   
+[comment] # seconds
+[punct] \n
+[dim] 10  
+[plain] URL = 
+[string] "https://example.com/#anchor"
+[plain]    
+[comment] # the # inside the string is not a comment
+[punct] \n
+[dim] 11  
+[punct] \n
+[dim] 12  
+[punct] \n
+[dim] 13  
+[plain] @dataclass
+[punct] \n
+[dim] 14  
+[literal] class
+[plain]  Order:
+[punct] \n
+[dim] 15  
+[punct]     
+[comment] """One-line docstring."""
+[punct] \n
+[dim] 16  
+[punct]     
+[plain] id: int
+[punct] \n
+[dim] 17  
+[punct]     
+[plain] total: float = 
+[number] 0
+[plain] .0
+[punct] \n
+[dim] 18  
+[punct] \n
+[dim] 19  
+[punct]     
+[literal] def
+[plain]  label(
+[literal] self
+[plain] ) -> str:
+[punct] \n
+[dim] 20  
+[punct]         
+[literal] return
+[plain]  f
+[string] "Order {self.id}: {self.total:.2f}"
+[punct] \n
+[dim] 21  
+[punct] \n
+[dim] 22  
+[punct] \n
+[dim] 23  
+[literal] async
+[plain]  
+[literal] def
+[plain]  fetch(ids, retries=
+[number] 3
+[plain] ):
+[punct] \n
+[dim] 24  
+[punct]     
+[literal] for
+[plain]  i 
+[literal] in
+[plain]  ids:
+[punct] \n
+[dim] 25  
+[punct]         
+[literal] if
+[plain]  i 
+[literal] is
+[plain]  
+[literal] None
+[plain]  
+[literal] or
+[plain]  
+[literal] not
+[plain]  isinstance(i, int):
+[punct] \n
+[dim] 26  
+[punct]             
+[literal] continue
+[punct] \n
+[dim] 27  
+[punct]         
+[literal] yield
+[plain]  
+[literal] await
+[plain]  lookup(i)
+[punct] \n
+[dim] 28  
+[punct]     
+[literal] raise
+[plain]  TimeoutError(
+[string] 'gave up after %d tries'
+[plain]  % retries)
+[punct] \n

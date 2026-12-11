@@ -20,6 +20,17 @@ enum PlainTextRenderer {
         var variables = false
         var assignments = false
         var keywords: Set<String> = []
+        /// Letters that may sit right before a quote and still open a string:
+        /// Python's `f"…"`, `r'…'`, `rb"…"`.
+        var stringPrefixes: Set<Character> = []
+        /// Minified code (a line over 5,000 characters) gets line breaks
+        /// first, like the XML previewer does: see CodeReflow.
+        var reflowsMinified = false
+        /// PHP: `#[` opens an attribute, not a comment.
+        var hashAttributes = false
+        /// Python: a comment starts at its marker wherever that is, as in
+        /// `x = 1# one`. Elsewhere a `#` inside a word is part of it.
+        var commentsAnywhere = false
 
         /// No colour at all, just the gutter. For text we know nothing about.
         static let plain = Syntax()
@@ -51,7 +62,7 @@ enum PlainTextRenderer {
     /// Reads at most `maxBytes` and renders at most `maxLines` lines.
     static func render(url: URL, syntax: Syntax, maxBytes: Int = 4 << 20,
                        maxLines: Int = 5000) throws -> NSAttributedString {
-        let source = try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
+        let source = try read(url, syntax, maxBytes: maxBytes, maxLines: maxLines)
         let tokens = Tokens(syntax)
         var inBlock = false
 
@@ -101,13 +112,38 @@ enum PlainTextRenderer {
         let blockOpen: [Unit]
         let blockClose: [Unit]
         let quotes: [Unit]
+        let stringPrefixes: Set<Unit>
 
         init(_ syntax: Syntax) {
             lineComments = syntax.lineComments.map { Array($0.utf16) }
             blockOpen = Array((syntax.blockComment?.open ?? "").utf16)
             blockClose = Array((syntax.blockComment?.close ?? "").utf16)
             quotes = syntax.quotes.flatMap { Array(String($0).utf16) }
+            stringPrefixes = Set(syntax.stringPrefixes.flatMap { Array(String($0).utf16) })
         }
+    }
+
+    /// Minified code, with a line over `TextSource.maxLineLength`, gets line
+    /// breaks first when the syntax asks for it, as XMLHighlighter does for XML.
+    private static func read(_ url: URL, _ syntax: Syntax, maxBytes: Int, maxLines: Int) throws -> TextSource {
+        guard syntax.reflowsMinified else {
+            return try TextSource.read(url, maxBytes: maxBytes, maxLines: maxLines)
+        }
+        let totalBytes = fileSize(url)
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: maxBytes) ?? Data()
+        var truncated = (totalBytes ?? 0) > data.count
+        let decoded = try TextSource.decode(data, truncated: truncated)
+        var text = decoded.text
+        var notes = decoded.note.map { [$0] } ?? []
+        if CodeReflow.isMinified(text, limit: TextSource.maxLineLength) {
+            let reflowed = CodeReflow.reflow(text, maxLines: maxLines)
+            text = reflowed.text
+            truncated = truncated || reflowed.stoppedEarly
+            notes.append("minified, line breaks added")
+        }
+        return TextSource(text: text, totalBytes: totalBytes, truncated: truncated, notes: notes, maxLines: maxLines)
     }
 
     /// Colors one line and returns whether a block comment is still open.
@@ -194,7 +230,7 @@ enum PlainTextRenderer {
                 plainStart = i
                 continue
             }
-            if misses < maxMisses, tokens.quotes.contains(u), opensString(c, at: i) {
+            if misses < maxMisses, tokens.quotes.contains(u), opensString(c, at: i, tokens) {
                 if let end = endOfQuoted(c, from: i) {
                     emit(plainStart..<i, PreviewStyle.plain)
                     emit(i..<end, PreviewStyle.string)
@@ -243,7 +279,9 @@ enum PlainTextRenderer {
     private static func startsComment(_ prefix: [Unit], _ c: [Unit], at i: Int,
                                       _ lineStart: Int, _ syntax: Syntax) -> Bool {
         guard matches(prefix, c, at: i) else { return false }
+        if syntax.hashAttributes, prefix == [unit("#")], i + 1 < c.count, c[i + 1] == unit("[") { return false }
         if syntax.commentsOnlyAtLineStart { return i == lineStart }
+        if syntax.commentsAnywhere { return true }
         guard i > 0 else { return true }
         let before = c[i - 1]
         if prefix == slashes { return before != colon }
@@ -251,9 +289,12 @@ enum PlainTextRenderer {
     }
 
     /// A quote opens a string only where a word could start, so the
-    /// apostrophe in `don't` in a comment-less `.gitignore` stays plain.
-    private static func opensString(_ c: [Unit], at i: Int) -> Bool {
-        i == 0 || !isAlphanumeric(c[i - 1])
+    /// apostrophe in `don't` in a comment-less `.gitignore` stays plain. Up to
+    /// two of the syntax's string prefixes may come first, as in `rb"…"`.
+    private static func opensString(_ c: [Unit], at i: Int, _ tokens: Tokens) -> Bool {
+        var start = i
+        while start > 0, i - start < 2, tokens.stringPrefixes.contains(c[start - 1]) { start -= 1 }
+        return start == 0 || !isAlphanumeric(c[start - 1])
     }
 
     /// Index just past the closing quote, or nil if the line never closes it —

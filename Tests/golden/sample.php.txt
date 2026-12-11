@@ -1,0 +1,190 @@
+[punct] sample.php
+[dim]   •  33 lines  •  813 bytes\n\n 1  
+[plain] <?php
+[punct] \n
+[dim]  2  
+[comment] /*
+[punct] \n
+[dim]  3  
+[comment]  * Block comment spanning lines: function, return and $notAVariable stay comment.
+[punct] \n
+[dim]  4  
+[comment]  */
+[punct] \n
+[dim]  5  
+[literal] declare
+[plain] (strict_types=
+[number] 1
+[plain] );
+[punct] \n
+[dim]  6  
+[punct] \n
+[dim]  7  
+[literal] namespace
+[plain]  App\\Orders;
+[punct] \n
+[dim]  8  
+[punct] \n
+[dim]  9  
+[literal] use
+[plain]  App\\Models\\Order;
+[punct] \n
+[dim] 10  
+[punct] \n
+[dim] 11  
+[literal] final
+[plain]  
+[literal] class
+[plain]  OrderService
+[punct] \n
+[dim] 12  
+[plain] {
+[punct] \n
+[dim] 13  
+[punct]     
+[literal] private
+[plain]  
+[literal] const
+[plain]  BASE_URL = 
+[string] 'https://example.com/api#v2'
+[plain] ; 
+[comment] // # and // inside a string
+[punct] \n
+[dim] 14  
+[punct]     
+[comment] # a hash comment
+[punct] \n
+[dim] 15  
+[punct] \n
+[dim] 16  
+[punct]     
+[literal] public
+[plain]  
+[literal] function
+[plain]  __construct(
+[literal] private
+[plain]  
+[literal] readonly
+[plain]  
+[literal] array
+[plain]  
+[tag] $config
+[plain]  = []) {}
+[punct] \n
+[dim] 17  
+[punct] \n
+[dim] 18  
+[punct]     
+[literal] public
+[plain]  
+[literal] function
+[plain]  label(Order 
+[tag] $order
+[plain] ): string
+[punct] \n
+[dim] 19  
+[punct]     
+[plain] {
+[punct] \n
+[dim] 20  
+[punct]         
+[tag] $total
+[plain]  = 
+[tag] $order
+[plain] ->total ?? 
+[number] 0
+[plain] .0;
+[punct] \n
+[dim] 21  
+[punct]         
+[literal] return
+[plain]  
+[string] "Order {$order->id}: "
+[plain]  . number_format(
+[tag] $total
+[plain] , 
+[number] 2
+[plain] );
+[punct] \n
+[dim] 22  
+[punct]     
+[plain] }
+[punct] \n
+[dim] 23  
+[punct] \n
+[dim] 24  
+[punct]     
+[literal] public
+[plain]  
+[literal] function
+[plain]  find(int 
+[tag] $id
+[plain] ): ?Order
+[punct] \n
+[dim] 25  
+[punct]     
+[plain] {
+[punct] \n
+[dim] 26  
+[punct]         
+[literal] foreach
+[plain]  (
+[tag] $this
+[plain] ->config[
+[string] 'orders'
+[plain] ] 
+[literal] as
+[plain]  
+[tag] $key
+[plain]  => 
+[tag] $value
+[plain] ) {
+[punct] \n
+[dim] 27  
+[punct]             
+[literal] if
+[plain]  (
+[tag] $value
+[plain] [
+[string] 'id'
+[plain] ] === 
+[tag] $id
+[plain]  && 
+[literal] isset
+[plain] (
+[tag] $value
+[plain] [
+[string] 'total'
+[plain] ])) {
+[punct] \n
+[dim] 28  
+[punct]                 
+[literal] return
+[plain]  
+[literal] new
+[plain]  Order(
+[tag] $value
+[plain] );
+[punct] \n
+[dim] 29  
+[punct]             
+[plain] }
+[punct] \n
+[dim] 30  
+[punct]         
+[plain] }
+[punct] \n
+[dim] 31  
+[punct]         
+[literal] return
+[plain]  
+[literal] null
+[plain] ;
+[punct] \n
+[dim] 32  
+[punct]     
+[plain] }
+[punct] \n
+[dim] 33  
+[plain] }
+[punct] \n
