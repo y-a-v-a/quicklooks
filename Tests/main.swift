@@ -20,6 +20,7 @@ import AppKit
 import Compression
 import SQLite3
 import zlib
+import UniformTypeIdentifiers
 
 // MARK: - what each previewer does with a file
 
@@ -509,7 +510,7 @@ let seed = options.seed
 let iterations = options.iterations
 
 print("Samples against Tests/golden")
-let skipped: Set<String> = ["README.md", "sample.sql", ".DS_Store"]
+let skipped: Set<String> = ["README.md", ".DS_Store"]
 let sampleFiles = try FileManager.default.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)
     .filter { !skipped.contains($0.lastPathComponent) && Kind.of($0) != .font }
     .sorted { $0.lastPathComponent < $1.lastPathComponent }
@@ -773,9 +774,18 @@ func declared(_ variable: String) -> [String] {
 }
 let declaredExtensions = declared("CONFIG_EXTS") + declared("SOURCE_EXTS")
 expect("build-quicklooks.sh lists extensions", declaredExtensions.count > 50, "found \(declaredExtensions.count)")
-let undeclared = DotfileRenderer.mappedExtensions.subtracting(declaredExtensions).sorted()
-expect("every highlighted extension is declared by the host app", undeclared.isEmpty,
-       "in DotfileRenderer but not in CONFIG_EXTS or SOURCE_EXTS: \(undeclared.joined(separator: " "))")
+let claimedTypes: Set<String> = {
+    guard let line = buildScript.split(separator: "\n").first(where: { $0.contains("\"DotfilePreviewer:") }) else { return [] }
+    return Set(line.split(separator: ":")[2].split(separator: ",").map(String.init))
+}()
+expect("build-quicklooks.sh lists the types of DotfilePreviewer", claimedTypes.contains("public.data"))
+let undeclared = DotfileRenderer.mappedExtensions.subtracting(declaredExtensions).sorted().filter { ext in
+    guard let type = UTType(filenameExtension: ext), type.isDeclared else { return true }
+    return !claimedTypes.contains(type.identifier)
+}
+expect("every highlighted extension reaches DotfilePreviewer", undeclared.isEmpty,
+       "in DotfileRenderer, but not in CONFIG_EXTS or SOURCE_EXTS and not of a type DotfilePreviewer claims: "
+       + undeclared.joined(separator: " "))
 let repeated = Dictionary(grouping: declaredExtensions, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted()
 expect("no extension is declared twice", repeated.isEmpty, repeated.joined(separator: " "))
 
@@ -935,7 +945,121 @@ expect("binary behind a .yaml name is thrown back",
 let statement = "function a(b,c){return b+c*2;}var x=\"str\";"
 let bundle = String(repeating: statement, count: 5_000_000 / statement.count)
 expectRendered("5 MB of JavaScript on one line", render(.dotfile, fixture("bundle.cjs", bundle)),
-               contains: ["function a", "more characters"], within: 1.5)
+               contains: ["function a", "minified, line breaks added", "truncated", "return b+c*2;\n"],
+               lacks: ["more characters"], within: 1.5)
+expectRendered("JavaScript on one line, two statements past the line limit",
+               render(.dotfile, fixture("limit.cjs", String(repeating: "x();", count: 5002))),
+               contains: ["minified, line breaks added", "truncated"])
+expectRendered("JavaScript on one line, exactly at the line limit",
+               render(.dotfile, fixture("atlimit.cjs", String(repeating: "x();", count: 5000))),
+               contains: ["minified, line breaks added"], lacks: ["truncated"])
+expectRendered("minified JavaScript with a regex after a condition",
+               render(.dotfile, fixture("regex.cjs", "if(x)/a{1,3}/.test(y);while(z)/b{2}/.exec(y);var q=(a+b)/c;{d=1}"
+                                        + String(repeating: "f(1);", count: 1100))),
+               contains: ["if(x)/a{1,3}/.test(y);\n", "while(z)/b{2}/.exec(y);\n", "var q=(a+b)/c;\n", "  d=1\n"])
+expectRendered("minified JavaScript with a template inside a template",
+               render(.dotfile, fixture("nested.cjs", "const s=`${`a}b`}x;{tail}`;const t=`${'}'}y;{z}`;"
+                                        + String(repeating: "f(1);", count: 1100))),
+               contains: ["const s=`${`a}b`}x;{tail}`;\n", "const t=`${'}'}y;{z}`;\n"])
+expectRendered("minified JavaScript with templates nested very deep",
+               render(.dotfile, fixture("deep.cjs", String(repeating: "`${", count: 200_000) + ";f(1);")),
+               contains: ["minified"], within: 2.5)
+expectRendered("JSX on one long line keeps its text as it is",
+               render(.dotfile, fixture("long.jsx", "const a=<div>before;after</div>;" + String(repeating: "f(1);", count: 1100))),
+               contains: ["<div>before;after</div>;f(1);"], lacks: ["line breaks added"])
+expectRendered("minified JavaScript with a comment inside a template",
+               render(.dotfile, fixture("commented.cjs", "const u=`${/*`*/1}v;{w}`;" + String(repeating: "f(1);", count: 1100))),
+               contains: ["const u=`${/*`*/1}v;{w}`;\n"])
+expectRendered("JavaScript full of slashes that never close",
+               render(.dotfile, fixture("slashes.cjs", String(repeating: "(/[", count: 80_000))),
+               contains: ["(/[(/["], within: 2)
+let calls = String(repeating: "f(1);", count: 1100)
+expectRendered("minified JavaScript with a regex after a comment",
+               render(.dotfile, fixture("banner.cjs", "// banner\n/a{1,3}/.test(\"aaa\");x=1;/*c*/\n/b{2}/.exec(y);" + calls)),
+               contains: ["/a{1,3}/.test(\"aaa\");\n", "/b{2}/.exec(y);\n"])
+expectRendered("minified JavaScript with a division after a postfix ++",
+               render(.dotfile, fixture("postfix.cjs", "let i=4,n=2;const q=i++/n;const r=/a{1,3}/;" + calls)),
+               contains: ["const q=i++/n;\n", "const r=/a{1,3}/;\n"])
+expectRendered("minified JavaScript with a slash after a property, keyword, spread or division",
+               render(.dotfile, fixture("slash.cjs", "x=a.return/2;y=/a{1,3}/;z=a instanceof/b{2}/;w=[.../c{2}/.source];"
+                                        + "v=a/ /d{2}/.source.length;" + calls)),
+               contains: ["y=/a{1,3}/;\n", "z=a instanceof/b{2}/;\n", "w=[.../c{2}/.source];\n", "v=a/ /d{2}/.source.length;\n"])
+expectRendered("minified JavaScript with a regex or line comment inside a template",
+               render(.dotfile, fixture("interpolated.cjs", "const v=`${f(/[}`]/)};{c}`;const w=`${a//`\n};{b}`;" + calls)),
+               contains: ["const v=`${f(/[}`]/)};{c}`;\n", "const w=`${a//`\n", " };{b}`;\n"])
+expectRendered("minified JavaScript with Unicode line separators",
+               render(.dotfile, fixture("separators.cjs", "a();\u{2028}/a{1,3}/.test(b);x=1;//c\u{2028}y=`a\nb;{c}`;" + calls)),
+               contains: ["/a{1,3}/.test(b);\n", "y=`a\n", " b;{c}`;\n"])
+expectRendered("minified JavaScript with a hashbang and HTML-like comments",
+               render(.dotfile, fixture("html.cjs", "#!/usr/bin/env node --title=a;b\nx=1;<!-- a;{b}\ny=2\n--> c;{d}\n" + calls)),
+               contains: ["#!/usr/bin/env node --title=a;b\n", "<!-- a;{b}\n", "--> c;{d}\n"])
+let undecided: [String] = [
+    "const q={}/2;const r=/a{1,3}/;",
+    "const n=function(){}/2;const m=/c{3}/;",
+    "const l=async function(){}/2;const k=/e{5}/;",
+    "if(a){b()}/d{4}/.test(c);",
+    "function f(){const s=`${{}/2}`;1/2}const t=`a;b`;",
+    "export default function(){}/a{1,3}/.test(\"aaa\");",
+    "const q=a?b:{}/2;const r=/a{1,3}/;",
+    "const o={function:0};if(true){1}/a{1,3}/.test(\"aaa\");",
+    "const q=class{}/2;const r=/a{1,3}/;",
+    "async function f(){await /a{1,3}/.test(x)}",
+    "function*g(){yield/2/1;const r=/a{1,3}/}",
+    "for(const x of /a{1,3}/.exec(\"aaa\"))f(x);",
+    "async function f(){for await(const x of /a{1,3}/.exec(\"aaa\"))f(x)}",
+    "var await=4;const q=await++/2;const r=/a{1,3}/;",
+    "var x\n/a{1,3}/.test(\"aaa\");",
+    "import \"fs\"\n/a{1,3}/.test(\"aaa\");",
+    "let y=1\n/2/1;const r=/a{1,3}/;",
+    "var yield=4;const q=yield--/2;const r=/a{1,3}/;",
+]
+for (n, code) in undecided.enumerated() {
+    let shown = render(.dotfile, fixture("undecided\(n).mjs", "first();" + code + calls))
+    expectRendered("minified JavaScript is reflowed up to an undecided slash: \(code)", shown, contains: ["first();\n"])
+    expectRendered("minified JavaScript is left as written from an undecided slash on: \(code)", shown,
+                   contains: [String(code.suffix(14)) + "f(1);f(1);"])
+}
+expectRendered("minified JavaScript with a regex on the line after a labeled break or continue",
+               render(.dotfile, fixture("label.cjs", "outer:for(;;){if(a)break outer\n/a{1,3}/.test(\"aaa\");if(b)continue outer\n/b{2}/.test(b);x=1}" + calls)),
+               contains: ["/a{1,3}/.test(\"aaa\");\n", "/b{2}/.test(b);\n"])
+expectRendered("minified JavaScript with a division after a brace and no regex end on the line",
+               render(.dotfile, fixture("divided.cjs", "const q={}/2;g();\n" + calls)),
+               contains: ["const q={}/2;\n", "g();\n", "f(1);\n"])
+let longComment: String = "/*" + String(repeating: "c", count: 6000) + "*/"
+let blankLines: String = String(repeating: "{", count: 1000) + longComment + String(repeating: "\n", count: 1_000_000)
+    + "x();" + String(repeating: "}", count: 1000)
+expectRendered("JavaScript with deep nesting and a million blank lines",
+               render(.dotfile, fixture("blank.cjs", blankLines)),
+               contains: ["x();"], within: 2)
+expectRendered("minified JavaScript with a regex on the line after debugger, break or continue",
+               render(.dotfile, fixture("asi.cjs", "debugger\n/a{1,3}/.test(\"aaa\");for(;;){if(a)break\n/b{2}/.test(b);if(c)continue\n/c{3}/.test(c)}" + calls)),
+               contains: ["/a{1,3}/.test(\"aaa\");\n", "/b{2}/.test(b);\n", "/c{3}/.test(c)\n"])
+expect("JavaScript with short lines ended by a separator is not minified",
+       !CodeReflow.isMinified(String(repeating: "f(1);\u{2028}", count: 2000)) && CodeReflow.isMinified(String(repeating: "f(1);", count: 2000)))
+let nested: String = String(repeating: "{", count: 4999) + "0;" + String(repeating: "}", count: 4999)
+let nestedShown = render(.dotfile, fixture("nested.cjs", nested))
+expectRendered("minified JavaScript nested thousands deep still shows its code", nestedShown, contains: ["0;"], within: 1)
+expect("minified JavaScript nested thousands deep stays small", nestedShown.output.utf8.count < 1_000_000, "\(nestedShown.output.utf8.count)")
+expectRendered("minified JavaScript with an escaped name",
+               render(.dotfile, fixture("escaped.cjs", "var \\u{61}bc=1;" + calls)),
+               contains: ["var \\u{61}bc=1;\n"])
+expectRendered("minified JavaScript with a megabyte of numbers and no statement end",
+               render(.dotfile, fixture("numbers.cjs", "var d=[" + String(repeating: "1,", count: 500_000) + "1];")),
+               contains: ["var d=[1,1,", "more characters"], within: 1.5)
+let utf16SQL: [UInt8] = [0xFF, 0xFE] + "SELECT 1;\n".utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }
+expectRendered("SQL in UTF-16", render(.dotfile, fixture("export.sql", utf16SQL)), contains: ["SELECT 1;", "UTF-16"])
+expectRendered("SQL in Latin-1", render(.dotfile, fixture("latin1.sql", Array("SELECT 'caf".utf8) + [0xE9] + Array("';\n".utf8))),
+               contains: ["caf\u{E9}", "Latin-1"])
+let pythonComment = render(.dotfile, fixture("comment.py", "x = 1# one\ny = \"a#b\"\n"))
+expectRun("Python, a comment right after an expression is a comment", pythonComment, "[comment] # one")
+expectRun("Python, a hash in a string stays in the string", pythonComment, "[string] \"a#b\"")
+let phpAttribute = render(.dotfile, fixture("attribute.php", "<?php\n#[Route(\u{27}/users\u{27})]\n# a comment\nfunction f() {}\n"))
+expectRun("PHP, a string inside an attribute is a string", phpAttribute, "[string] \u{27}/users\u{27}")
+expectRun("PHP, a hash comment is still a comment", phpAttribute, "[comment] # a comment")
+expectRendered("PHP in Latin-1", render(.dotfile, fixture("latin1.php", Array("<?php echo 'caf".utf8) + [0xE9] + Array("';\n".utf8))),
+               contains: ["caf\u{E9}", "Latin-1"])
+expectRendered("5 MB of Go on one line", render(.dotfile, fixture("bundle.go", bundle)),
+               contains: ["function a", "more characters"], lacks: ["line breaks added"], within: 1.5)
 let manyLines = String(repeating: String(repeating: statement, count: 20) + "\n", count: 4000)
 expectRendered("3 MB of JavaScript in 4,000 lines", render(.dotfile, fixture("wide.cjs", manyLines)),
                contains: ["4000 lines"], within: 2.5)

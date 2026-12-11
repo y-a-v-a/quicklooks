@@ -22,7 +22,8 @@ enum DotfileRenderer {
     static func render(url: URL) throws -> NSAttributedString {
         if SQLiteRenderer.isSQLite(url) { return try SQLiteRenderer.render(url: url) }
         if ArchiveRenderer.isArchive(url) { return try ArchiveRenderer.render(url: url) }
-        guard try looksLikeText(url) else { throw TextSource.NotText() }
+        let claimedByType = typedExtensions.contains(url.pathExtension.lowercased())
+        guard try claimedByType || looksLikeText(url) else { throw TextSource.NotText() }
 
         switch kind(of: url) {
         case .dockerfile:  return try DockerfileRenderer.render(url: url)
@@ -51,6 +52,13 @@ enum DotfileRenderer {
         }
         return false
     }
+
+    /// macOS previews these as text in any encoding by itself, and they are
+    /// claimed from it by type, so they must not do worse: UTF-16 and
+    /// Latin-1 are left to TextSource, which names them in the header and
+    /// still refuses a NUL.
+    private static let typedExtensions: Set<String> = ["py", "pyw", "pyi", "js", "mjs", "cjs", "jsx",
+                                                       "php", "phtml", "sql"]
 
     private static func firstByteIsBracket(_ url: URL) throws -> Bool {
         let handle = try FileHandle(forReadingFrom: url)
@@ -118,6 +126,8 @@ enum DotfileRenderer {
 
     /// Unknown extensions resolve to `dyn.*`, which a `public.data` claim does
     /// not reach, so each of these also needs a declaration in the host app.
+    /// `.py`, `.sql`, `.js` and `.php` are declared elsewhere and claimed by
+    /// type instead.
     /// Tests/main.swift fails when one is missing from CONFIG_EXTS and
     /// SOURCE_EXTS in build-quicklooks.sh.
     private static let byExtension: [String: Kind] = {
@@ -133,7 +143,7 @@ enum DotfileRenderer {
             map[e] = .text(.hash)
         }
         for e in ["go", "rs", "kt", "kts", "dart", "zig", "gradle", "groovy", "scala", "sc", "cs",
-                  "fsx", "jsx", "cjs", "v", "sv", "svh", "sol", "prisma", "cue", "scss", "less",
+                  "fsx", "v", "sv", "svh", "sol", "prisma", "cue", "scss", "less",
                   "styl", "hx", "vala", "wgsl", "cu", "ino", "jsonnet", "libsonnet"] {
             map[e] = .text(.cLike)
         }
@@ -143,6 +153,13 @@ enum DotfileRenderer {
             map[e] = .text(.semicolon)
         }
         map["vim"] = .text(.vim)
+        for e in ["py", "pyw", "pyi"] { map[e] = .text(.python) }
+        for e in ["js", "mjs", "cjs"] { map[e] = .text(.javascript) }
+        var jsx = PlainTextRenderer.Syntax.javascript
+        jsx.reflowsMinified = false
+        map["jsx"] = .text(jsx)
+        for e in ["php", "phtml"] { map[e] = .text(.php) }
+        map["sql"] = .text(.sql)
         map["snap"] = .text(.cLike)                                   // Jest snapshots are JavaScript
         map["drl"] = .text(PlainTextRenderer.Syntax(lineComments: ["//", "#"], blockComment: ("/*", "*/"),
                                                     quotes: ["\""]))

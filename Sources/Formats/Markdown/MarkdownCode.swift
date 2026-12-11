@@ -51,12 +51,6 @@ enum MarkdownCode {
 
     private static func words(_ s: String) -> Set<String> { Set(s.split(separator: " ").map(String.init)) }
 
-    /// SQL is written in either case.
-    private static func anyCase(_ s: String) -> Set<String> {
-        let w = words(s)
-        return w.union(w.map { $0.uppercased() })
-    }
-
     private static let cKeywords = "if else for while do switch case default break continue return goto struct "
         + "union enum typedef sizeof static const extern void int char short long float double unsigned signed "
         + "bool true false NULL nullptr class public private protected virtual new delete this namespace using "
@@ -72,10 +66,7 @@ enum MarkdownCode {
             + "continue struct class enum protocol extension import init deinit self Self throws throw rethrows try "
             + "catch do async await static private public internal fileprivate open final override mutating some "
             + "any where nil true false defer as is typealias associatedtype inout lazy weak unowned get set willSet didSet")))
-        add("js javascript jsx mjs cjs ts typescript tsx", c(words("const let var function return if else for "
-            + "while do switch case default break continue new class extends import export from as async await try "
-            + "catch finally throw typeof instanceof in of this super null undefined true false interface type enum "
-            + "implements public private protected readonly yield void delete static get set")))
+        add("js javascript jsx mjs cjs ts typescript tsx", .javascript)
         add("go golang", c(words("func package import var const type struct interface map chan go defer return "
             + "if else for range switch case default break continue select fallthrough goto nil true false")))
         add("rust rs", c(words("fn let mut pub use mod struct enum impl trait for in if else match loop while "
@@ -85,13 +76,12 @@ enum MarkdownCode {
             + "private protected internal static final abstract void return if else for while do new try catch "
             + "finally throw throws import package this super null true false enum switch case default break "
             + "continue fun val var when object is in as override data sealed namespace using")))
-        add("c h cpp c++ cc hpp objc objective-c php", c(words(cKeywords)))
+        add("c h cpp c++ cc hpp objc objective-c", c(words(cKeywords)))
+        add("php", .php)
         add("css scss less", Syntax(lineComments: ["//"], blockComment: ("/*", "*/"), quotes: ["\"", "'"]))
         add("json jsonc json5", Syntax(lineComments: ["//"], blockComment: ("/*", "*/"), quotes: ["\""],
                                        keywords: words("true false null")))
-        add("python py", Syntax(lineComments: ["#"], quotes: ["\"", "'"], keywords: words("def class return if "
-            + "elif else for while in not and or is import from as with try except finally raise lambda yield "
-            + "pass break continue global nonlocal None True False async await assert del match case self")))
+        add("python py", .python)
         add("ruby rb", Syntax(lineComments: ["#"], quotes: ["\"", "'"], keywords: words("def end class module "
             + "if elsif else unless while until do return yield require nil true false self begin rescue ensure "
             + "then case when")))
@@ -100,11 +90,7 @@ enum MarkdownCode {
         add("dockerfile docker containerfile", Syntax(lineComments: ["#"], quotes: ["\"", "'"],
             keywords: words("FROM RUN CMD COPY ADD ENV ARG WORKDIR EXPOSE ENTRYPOINT USER VOLUME LABEL "
                 + "HEALTHCHECK SHELL ONBUILD STOPSIGNAL AS")))
-        add("sql mysql postgresql postgres sqlite plsql", Syntax(lineComments: ["--"], blockComment: ("/*", "*/"),
-            quotes: ["'", "\""], keywords: anyCase("select from where and or not insert into values update set "
-                + "delete create table drop alter add index primary key foreign references join left right inner "
-                + "outer on as group by order having limit offset distinct null is in like between case when then "
-                + "else end union all exists default unique view begin commit rollback")))
+        add("sql mysql postgresql postgres sqlite plsql", .sql)
         add("html xml svg xhtml plist", Syntax(blockComment: ("<!--", "-->"), quotes: ["\"", "'"]))
         add("lua", Syntax(lineComments: ["--"], quotes: ["\"", "'"], keywords: words("local function end if "
             + "then else elseif for in do while repeat until return nil true false and or not")))

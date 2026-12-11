@@ -16,6 +16,10 @@ renders plain, syntax coloured, installed to `~/Applications` — no sudo, no
 | dotfiles, `Dockerfile`, `Brewfile` and other extensionless text, SQLite and archives | `public.data` | `DotfilePreviewer` | nothing |
 | `.conf` `.env` `.tf` `.lock` `.properties` `.service` … | `nl.vincentbruijn.config-text` | `DotfilePreviewer` | nothing |
 | `.go` `.rs` `.kt` `.dart` `.zig` `.lua` `.nix` `.vue` `.vm` `.jsp` `.snap` `.http` `.drl` … | `nl.vincentbruijn.source-text` | `DotfilePreviewer` | nothing |
+| `.py` | `public.python-script` | `DotfilePreviewer` | plain built-in preview |
+| `.sql` | `org.iso.sql` or Sequel Ace's `com.sequel-ace.sequel-ace.sql`, whichever an installed app declares, else `nl.vincentbruijn.source-text` | `DotfilePreviewer` | plain built-in preview, or nothing |
+| `.php` `.phtml` | `public.php-script` | `DotfilePreviewer` | plain built-in preview |
+| `.js` `.mjs` | `com.netscape.javascript-source` | `DotfilePreviewer` | plain built-in preview |
 | `.sqlite` `.sqlite3` `.db` `.db3` `.s3db` `.sl3` `.gpkg` `.mbtiles` | `nl.vincentbruijn.sqlite` | `SQLitePreviewer` | nothing |
 | `.plist` `.entitlements` `.xcprivacy` `.stringsdict` | `com.apple.property-list` and its Xcode subtypes | `PlistPreviewer` | plain built-in preview |
 | `.xml` | `public.xml` | `XMLPreviewer` | plain built-in preview |
@@ -240,7 +244,14 @@ BuildKit heredocs (`RUN <<EOF`), whose bodies are literal, and the
 `# escape=` directive.
 
 **Dotfiles** reuse these by name — `.gitconfig` is INI — or get comments and
-strings highlighted.
+strings highlighted. Python, SQL, PHP and JavaScript also get their keywords.
+Minified JavaScript, with a line over 5,000 characters, gets line breaks after
+`;`, `{` and `}` first, like minified XML, with strings, comments and regex
+literals left whole; the header says so. Where only a parser could tell a regex
+from a division (a slash after `}`, `await`, `yield` or a `for` header's `of`, or at the start of a line, with another slash
+further on the line), nothing is guessed: the rest is shown as it is. A `.jsx` file is left as it is, since
+a line break inside JSX text would change that text. JSX in a `.js` file is
+not recognized: a minifier compiles it away first, so a minified file has none.
 
 **Property lists** are XML, so they are highlighted like markup, with the text
 inside `<key>`, `<string>`, `<integer>`, `<real>` and `<date>` coloured by

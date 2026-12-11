@@ -1,0 +1,115 @@
+[punct] sample.js
+[dim]   •  21 lines  •  663 bytes\n\n 1  
+[comment] // A line comment; the // in the URL below is not one.
+[punct] \n
+[dim]  2  
+[comment] /* Block comment spanning lines:
+[punct] \n
+[dim]  3  
+[comment]    function, return and const stay comment. */
+[punct] \n
+[dim]  4  
+[literal] import
+[plain]  { readFile } 
+[literal] from
+[plain]  
+[string] "node:fs/promises"
+[plain] ;
+[punct] \n
+[dim]  5  
+[punct] \n
+[dim]  6  
+[literal] const
+[plain]  BASE_URL = 
+[string] "https://example.com/api#v2"
+[plain] ;
+[punct] \n
+[dim]  7  
+[literal] const
+[plain]  retries = 
+[number] 3
+[plain] ;
+[punct] \n
+[dim]  8  
+[punct] \n
+[dim]  9  
+[literal] export
+[plain]  
+[literal] async
+[plain]  
+[literal] function
+[plain]  load(path, { encoding = 
+[string] 'utf8'
+[plain]  } = {}) {
+[punct] \n
+[dim] 10  
+[punct]   
+[literal] const
+[plain]  text = 
+[literal] await
+[plain]  readFile(path, encoding);
+[punct] \n
+[dim] 11  
+[punct]   
+[literal] return
+[plain]  text.split(
+[string] "\\n"
+[plain] ).filter((line) => line !== 
+[string] ""
+[plain] );
+[punct] \n
+[dim] 12  
+[plain] }
+[punct] \n
+[dim] 13  
+[punct] \n
+[dim] 14  
+[literal] class
+[plain]  Cache 
+[literal] extends
+[plain]  Map {
+[punct] \n
+[dim] 15  
+[punct]   
+[literal] get
+[plain] (key) {
+[punct] \n
+[dim] 16  
+[punct]     
+[literal] return
+[plain]  
+[literal] super
+[plain] .has(key) ? 
+[literal] super
+[plain] .get(key) : 
+[literal] undefined
+[plain] ;
+[punct] \n
+[dim] 17  
+[punct]   
+[plain] }
+[punct] \n
+[dim] 18  
+[plain] }
+[punct] \n
+[dim] 19  
+[punct] \n
+[dim] 20  
+[literal] const
+[plain]  greeting = 
+[string] `Hello ${user.name}, you have ${count} new messages`
+[plain] ;
+[punct] \n
+[dim] 21  
+[plain] console.log(
+[literal] typeof
+[plain]  greeting === 
+[string] "string"
+[plain] , retries * 
+[number] 2
+[plain] .5, 
+[literal] null
+[plain]  ?? 
+[literal] true
+[plain] );
+[punct] \n
