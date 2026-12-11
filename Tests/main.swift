@@ -586,6 +586,182 @@ for wrong in ["", "not json", "[16]", "{\"fontSize\": \"16\"}", "{\"fontSize\": 
     expect("config \(wrong.isEmpty ? "that is empty" : wrong) gives the defaults", config(wrong) == PreviewConfig())
 }
 
+// MARK: - copied folder paths
+
+print("Copied folder paths")
+
+/// What a shell makes of the escaped path: one argument, or more.
+func shellArguments(_ escaped: String, shell path: String = "/bin/sh") -> [String] {
+    let shell = Process()
+    shell.executableURL = URL(fileURLWithPath: path)
+    shell.arguments = ["-c", "for a in " + escaped + "; do printf '%s\\0' \"$a\"; done"]
+    let pipe = Pipe()
+    shell.standardOutput = pipe
+    shell.standardError = FileHandle.nullDevice
+    do { try shell.run() } catch { return ["could not run \(path): \(error)"] }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    shell.waitUntilExit()
+    return String(decoding: data, as: UTF8.self).split(separator: "\0", omittingEmptySubsequences: false)
+        .dropLast().map(String.init)
+}
+expect("a plain path is copied as Terminal does", CopyPathControl.shellEscaped("/Users/me/My Files") == "/Users/me/My\\ Files")
+for path in ["/Users/me/My Files", "/tmp/it's (1) $HOME `x` *", "/tmp/x\npwd", "/tmp/x\r\npwd", "/tmp/a\tb\u{7F}'c'",
+             "/tmp/caf\u{E9} \u{1F600}", "/tmp/a \u{301}b", "/tmp/x;\u{200D}pwd", "/tmp/a'\u{200D}b c'\u{200D}",
+             "/tmp/*\u{FE0F}\u{20E3}", "/tmp/a`\u{301}", "/tmp/a>\u{200D}b", "/tmp/a'\u{301}\nb",
+             "/tmp/!x", "/tmp/~x", "/tmp/a\\b", "/tmp/$(pwd)", "/tmp/-x", "/tmp/x\rpwd", "/tmp/a\u{2028}b",
+             "/tmp/\u{1B}[31mred", "/tmp/a\u{85}b", "/tmp/{a,b}", "/tmp/#x", "/tmp/a\\\nb", "/tmp/a'\\''b"] {
+    for shell in ["/bin/sh", "/bin/zsh"] {
+        let arguments = shellArguments(CopyPathControl.shellEscaped(path), shell: shell)
+        expect("\(shell) reads \(path.debugDescription) back as one path", arguments == [path], arguments.debugDescription)
+    }
+}
+
+// MARK: - folder listing
+
+print("Folder listing")
+
+let crowded = scratch.appendingPathComponent("crowded", isDirectory: true)
+try? FileManager.default.createDirectory(at: crowded.appendingPathComponent("sub"), withIntermediateDirectories: true)
+for n in 0..<30 {
+    FileManager.default.createFile(atPath: crowded.appendingPathComponent("sub/\(n < 20 ? "." : "")f\(100 + n)").path,
+                                   contents: Data(count: 10))
+}
+FileManager.default.createFile(atPath: crowded.appendingPathComponent("top.txt").path, contents: Data(count: 7))
+if let listing = try? FolderListing.read(crowded, cap: 5) {
+    expect("a folder listing counts its items and files", listing.count == 2 && listing.size == 7, "\(listing.count) \(listing.size)")
+    var opened = listing
+    opened.items = listing.items.map { $0.isFolder ? $0.opened(cap: 5) : $0 }
+    let sub = opened.items.first { $0.name == "sub" }
+    expect("a long subfolder keeps a few items and counts them all",
+           sub?.children.count == 10 && sub?.childCount == 30 && sub?.visibleChildCount == 10 && sub?.size == 300,
+           "\(String(describing: sub?.children.map { $0.name })) \(String(describing: sub?.size))")
+    func names(_ rows: [FolderRow]) -> [String] {
+        rows.map {
+            switch $0 {
+            case .item(let item, let depth): return String(repeating: " ", count: depth) + item.name
+            case .more(let count, let depth): return String(repeating: " ", count: depth) + "+\(count)"
+            }
+        }
+    }
+    expect("a long subfolder shows its first visible items and how many more",
+           names(FolderRow.rows(opened, showHidden: false, cap: 5)) == ["sub", " f120", " f121", " f122", " f123", " f124", " +5", "top.txt"],
+           "\(names(FolderRow.rows(opened, showHidden: false, cap: 5)))")
+    expect("with hidden files on it shows the first of all items",
+           names(FolderRow.rows(opened, showHidden: true, cap: 5)) == ["sub", " .f100", " .f101", " .f102", " .f103", " .f104", " +25", "top.txt"],
+           "\(names(FolderRow.rows(opened, showHidden: true, cap: 5)))")
+    expect("a long folder is cut at the top level too",
+           names(FolderRow.rows(listing, showHidden: false, topCap: 1)) == ["sub", "+1"],
+           "\(names(FolderRow.rows(listing, showHidden: false, topCap: 1)))")
+    let stopped = StopFlag()
+    stopped.set()
+    expect("up to 100 subfolders list 200 items each", FolderListing.childCap(subfolders: 0) == 200 && FolderListing.childCap(subfolders: 100) == 200)
+    expect("more subfolders share the budget", FolderListing.childCap(subfolders: 1000) == 20 && FolderListing.childCap(subfolders: 1_000_000) == 1)
+    var shared = opened
+    shared.childCap = 5
+    expect("rows follow the cap the subfolders were opened with",
+           names(FolderRow.rows(shared, showHidden: true)) == names(FolderRow.rows(opened, showHidden: true, cap: 5)))
+    expect("a stopped read leaves the subfolder unread", listing.items.first { $0.isFolder }?.opened(stop: stopped).children.isEmpty == true)
+} else {
+    expect("a folder can be listed", false)
+}
+
+/// What `FolderListing.read` should give, the plain way: sort everything,
+/// then keep the first `cap` of all and the first `cap` of the visible.
+func referenceListing(_ url: URL, cap: Int) -> (names: [String], all: [String], visible: [String], size: Int64) {
+    let entries = ((try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? [])
+        .filter { $0.lastPathComponent != ".DS_Store" }
+        .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    var names: [String] = [], all: [String] = [], visible: [String] = [], size: Int64 = 0
+    for entry in entries {
+        let v = try? entry.resourceValues(forKeys: [.isHiddenKey, .isDirectoryKey, .fileSizeKey])
+        let name = entry.lastPathComponent
+        all.append(name)
+        if v?.isHidden != true { visible.append(name) }
+        if v?.isDirectory != true { size += Int64(v?.fileSize ?? 0) }
+        if all.count <= cap || (v?.isHidden != true && visible.count <= cap) { names.append(name) }
+    }
+    return (names, all, visible, size)
+}
+
+let many = scratch.appendingPathComponent("many", isDirectory: true)
+for dir in ["dir1", "dir12", ".dir3"] {
+    try? FileManager.default.createDirectory(at: many.appendingPathComponent(dir), withIntermediateDirectories: true)
+    FileManager.default.createFile(atPath: many.appendingPathComponent("\(dir)/inside").path, contents: Data(count: 99))
+}
+for n in [7, 31, 2, 40, 11, 1, 25, 10, 3, 19, 36, 5, 22, 14, 9, 28, 33, 17, 4, 38, 12, 6, 26, 20, 8, 35, 15, 30, 13, 24] {
+    FileManager.default.createFile(atPath: many.appendingPathComponent("file\(n)").path, contents: Data(count: n))
+    if n % 3 == 0 {
+        var flagged = many.appendingPathComponent("file\(n)x")
+        FileManager.default.createFile(atPath: flagged.path, contents: Data(count: 1000))
+        var values = URLResourceValues()
+        values.isHidden = true
+        try? flagged.setResourceValues(values)
+    }
+    if n % 4 == 0 { FileManager.default.createFile(atPath: many.appendingPathComponent(".dot\(n)").path, contents: Data(count: 100)) }
+}
+FileManager.default.createFile(atPath: many.appendingPathComponent(".DS_Store").path, contents: Data(count: 5000))
+let everything = referenceListing(many, cap: .max)
+expect("the listing fixture has hidden items among the visible ones",
+       everything.all.count == 50 && everything.visible.count == 32 && everything.all.first != everything.visible.first,
+       "\(everything.all.count) \(everything.visible.count)")
+for cap in [0, 1, 2, 3, 5, 8, 13, 32, 50, 1000, .max] {
+    let expected = referenceListing(many, cap: cap)
+    guard let listing = try? FolderListing.read(many, cap: cap) else {
+        expect("a folder can be listed with cap \(cap)", false)
+        continue
+    }
+    expect("cap \(cap): keeps the first of all items and of the visible ones, by name",
+           listing.items.map(\.name) == expected.names, "\(listing.items.map(\.name)) != \(expected.names)")
+    expect("cap \(cap): counts and sizes everything but .DS_Store",
+           listing.count == expected.all.count && listing.visibleCount == expected.visible.count && listing.size == expected.size,
+           "\(listing.count) \(listing.visibleCount) \(listing.size), expected \(expected.all.count) \(expected.visible.count) \(expected.size)")
+    for showHidden in [false, true] {
+        let shown = showHidden ? expected.all : expected.visible
+        let rows = FolderRow.rows(listing, showHidden: showHidden, topCap: cap).map { row -> String in
+            switch row {
+            case .item(let item, _): return item.name
+            case .more(let count, _): return "+\(count)"
+            }
+        }
+        let expectedRows = Array(shown.prefix(cap)) + (shown.count > cap ? ["+\(shown.count - cap)"] : [])
+        expect("cap \(cap), hidden files \(showHidden ? "on" : "off"): lists the first items and how many more",
+               rows == expectedRows, "\(rows) != \(expectedRows)")
+    }
+}
+
+let stopped = StopFlag()
+stopped.set()
+for cap in [0, 5] {
+    do {
+        _ = try FolderListing.read(many, cap: cap, stop: stopped)
+        expect("a stopped read with cap \(cap) throws", false)
+    } catch {
+        expect("a stopped read with cap \(cap) throws CancellationError", error is CancellationError, "\(error)")
+    }
+}
+
+let missing = scratch.appendingPathComponent("no such folder", isDirectory: true)
+expect("a folder that is not there throws", (try? FolderListing.read(missing, cap: 5)) == nil)
+let locked = scratch.appendingPathComponent("locked", isDirectory: true)
+try? FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+FileManager.default.createFile(atPath: locked.appendingPathComponent("secret").path, contents: Data(count: 1))
+try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+expect("an unreadable folder throws", (try? FolderListing.read(locked, cap: 5)) == nil)
+let lockedRow = FolderItem(url: locked).opened()
+expect("an unreadable subfolder keeps its row and says why", lockedRow.problem != nil && lockedRow.children.isEmpty,
+       String(describing: lockedRow.problem))
+try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+
+let huge = scratch.appendingPathComponent("huge", isDirectory: true)
+try? FileManager.default.createDirectory(at: huge, withIntermediateDirectories: true)
+for n in 0..<300 {
+    let file = huge.appendingPathComponent("sparse\(n)")
+    FileManager.default.createFile(atPath: file.path, contents: nil)
+    try? FileHandle(forWritingTo: file).truncate(atOffset: (1 << 55) - 1)
+}
+expect("sizes past Int64.max stop at Int64.max", (try? FolderListing.read(huge, cap: 5))?.size == .max,
+       String(describing: (try? FolderListing.read(huge, cap: 5))?.size))
+
 // MARK: - declared extensions
 
 print("Declared extensions")

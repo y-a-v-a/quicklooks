@@ -41,3 +41,4 @@ mentions `ERRORS` after `INFO` (it counts as info), and a service-wrapper line.
 URL is not a comment, and that each language's own comment syntax is.
 `sample.config` is a .NET `web.config`: XML under an extension typed as TOML,
 so it must get the XML preview, not INI colours.
+Space-bar the `samples` folder itself for the folder previewer.
