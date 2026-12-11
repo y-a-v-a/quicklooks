@@ -437,7 +437,8 @@ Two GitHub Actions workflows build the app on a macOS runner:
   same build and publishes a GitHub release with `DevQuickLook-X.Y.Z.zip`,
   `DevQuickLook-X.Y.Z.dmg` and `SHA256SUMS.txt`. A tag with a pre-release
   part, such as `v0.2.0-rc.1`, becomes a pre-release. Started by hand from the
-  Actions tab, it builds the packages without publishing.
+  Actions tab, or by a pull request that changes this workflow or `scripts/`,
+  it builds the packages without publishing.
 
 The same steps work on a Mac:
 

@@ -1,8 +1,9 @@
 name: Release
 
 # A pushed tag vX.Y.Z builds the app and publishes a GitHub release with the
-# packages. Started by hand, it builds the same packages and keeps them as a
-# workflow artifact without publishing anything.
+# packages. Started by hand, or by a pull request that changes this workflow
+# or the scripts, it builds the same packages and keeps them as a workflow
+# artifact without publishing anything.
 #
 # Signing and notarization run when these repository secrets exist:
 #
@@ -19,6 +20,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/**
 
 permissions:
   contents: read
