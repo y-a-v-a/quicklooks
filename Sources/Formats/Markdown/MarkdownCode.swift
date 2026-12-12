@@ -11,17 +11,20 @@ enum MarkdownCode {
     typealias Syntax = PlainTextRenderer.Syntax
 
     static func highlight(_ code: String, language: String?) -> NSMutableAttributedString {
-        let out = NSMutableAttributedString()
-        guard let syntax = syntax(for: language) else {
+        var out = NSMutableAttributedString()
+        if let dialect = stylesheetDialect(for: language) {
+            out = CSSRenderer.color(code, dialect: dialect)
+        } else if let syntax = syntax(for: language) {
+            var inBlock = false
+            for (n, line) in code.components(separatedBy: "\n").enumerated() {
+                if n > 0 { out.t("\n", PreviewStyle.plain) }
+                inBlock = PlainTextRenderer.scanLine(line, syntax, inBlock: inBlock, into: out)
+            }
+        } else {
             out.append(NSAttributedString(string: code, attributes: [
                 .font: MarkdownStyle.code, .foregroundColor: MarkdownStyle.codeText
             ]))
             return out
-        }
-        var inBlock = false
-        for (n, line) in code.components(separatedBy: "\n").enumerated() {
-            if n > 0 { out.t("\n", PreviewStyle.plain) }
-            inBlock = PlainTextRenderer.scanLine(line, syntax, inBlock: inBlock, into: out)
         }
         let whole = NSRange(location: 0, length: out.length)
         out.addAttribute(.font, value: MarkdownStyle.code, range: whole)
@@ -32,6 +35,18 @@ enum MarkdownCode {
             if color == PreviewStyle.literal { out.addAttribute(.font, value: MarkdownStyle.codeBold, range: range) }
         }
         return out
+    }
+
+    /// Stylesheets are colored by CSSRenderer, as whole files are: the colors
+    /// depend on where a word stands, which a keyword list cannot tell. The
+    /// preset below stays for MarkdownSourceRenderer, which colors per line.
+    private static func stylesheetDialect(for language: String?) -> CSSRenderer.Dialect? {
+        switch language?.lowercased() {
+        case "css": return .css
+        case "scss", "less": return .scss
+        case "sass", "styl", "stylus": return .sass
+        default: return nil
+        }
     }
 
     /// The scanner settings for a fence's language tag, if it is one we know.

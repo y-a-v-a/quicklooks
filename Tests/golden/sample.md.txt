@@ -25,7 +25,14 @@
 [?~]  --font-sans: var(--font-sans) 
 [plain~]  is circular.
 [?~] \n
-[?~] --color-gain: var(--gain);\n--color-loss: var(--loss);\n
+[?~] --color-gain:
+[?~]  
+[?~] var(--gain)
+[?~] ;\n
+[?~] --color-loss:
+[?~]  
+[?~] var(--loss)
+[?~] ;\n
 [?~] // Keywords, strings, numbers and comments, coloured per language.
 [?~] \n
 [?~] func
