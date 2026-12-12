@@ -1513,6 +1513,15 @@ let indented = CSSReflow.reflow("    " + String(repeating: rule, count: 120), li
 expect("reflow keeps the indent the long line already had",
        indented.first == "    .x{" && indented.dropFirst().first == "      color:red;" && indented.contains("    }"),
        brief(indented.prefix(3).joined(separator: "|")))
+let deepIndent = CSSReflow.reflow(String(repeating: " ", count: 100) + String(repeating: rule, count: 120), limit: 5000,
+                                  maxLines: 5000, lineComments: false).text.components(separatedBy: "\n")
+expect("reflow keeps at most 40 characters of a long line's own indent",
+       deepIndent.first == String(repeating: " ", count: 40) + ".x{", brief(deepIndent.first.map { String($0.prefix(60)) } ?? ""))
+let ruleLine = String(repeating: rule, count: 250)
+let openAfterURL = CSSReflow.reflow("a{b:url(//x)} /* open\n" + ruleLine + "\n*/ .y{c:d}", limit: 5000,
+                                    maxLines: 5000, lineComments: true).text.components(separatedBy: "\n")
+expect("reflow sees a /* opened after a // in a url, and leaves the long line in it as it is",
+       openAfterURL.count == 3 && openAfterURL[1] == ruleLine, brief(openAfterURL.map { String($0.prefix(30)) }.joined(separator: "|")))
 
 let fenced = render(.markdown, fixture("css.md", "```css\na:hover { color: red; } // c\n```\n\n```sass\n.a\n  b: c\n```\n"))
 expectRendered("CSS and Sass blocks in Markdown", fenced, contains: ["a:hover { color: red; } // c", "b: c"])

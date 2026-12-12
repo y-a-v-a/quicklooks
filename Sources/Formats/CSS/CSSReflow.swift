@@ -63,9 +63,12 @@ enum CSSReflow {
     }
 
     /// True when a `/* */` is still open at the end of the line. Strings and
-    /// `//` comments are skipped the way `split` skips them.
+    /// `//` comments are skipped the way `split` skips them, so not inside
+    /// an open `url(`.
     private static func endsInBlockComment(_ c: [UInt16], startsInBlock: Bool, lineComments: Bool) -> Bool {
         var i = 0
+        var parens = 0
+        var urlDepth = 0
         func closeOfComment(from j: Int) -> Int? {
             var k = j
             while k + 1 < c.count { if c[k] == Ch.star && c[k + 1] == Ch.slash { return k + 2 }; k += 1 }
@@ -84,13 +87,25 @@ enum CSSReflow {
             } else if unit == Ch.slash, i + 1 < c.count, c[i + 1] == Ch.star {
                 guard let end = closeOfComment(from: i + 2) else { return true }
                 i = end
-            } else if lineComments, startsLineComment(c, i) {
+            } else if lineComments, urlDepth == 0, startsLineComment(c, i) {
                 return false
             } else {
+                if unit == Ch.lparen {
+                    parens += 1
+                    if opensURL(c, i) { urlDepth = parens }
+                } else if unit == Ch.rparen {
+                    if parens == urlDepth { urlDepth = 0 }
+                    parens = max(0, parens - 1)
+                }
                 i += 1
             }
         }
         return false
+    }
+
+    /// The `(` at `i` follows `url`, in any case.
+    private static func opensURL(_ c: [UInt16], _ i: Int) -> Bool {
+        i >= 3 && c[i - 3...i - 1].map { $0 | 0x20 } == [0x75, 0x72, 0x6C]
     }
 
     /// `//`, but not after a `:` (`http://`), as in CSSScanner.scanComment.
@@ -177,7 +192,7 @@ enum CSSReflow {
                 i = end
             case Ch.lparen:
                 parens += 1
-                if i >= 3, c[i - 3...i - 1].map({ $0 | 0x20 }) == [0x75, 0x72, 0x6C] { urlDepth = parens }
+                if opensURL(c, i) { urlDepth = parens }
                 put(unit)
                 i += 1
             case Ch.rparen:
