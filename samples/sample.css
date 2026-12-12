@@ -1,0 +1,36 @@
+@charset "UTF-8";
+@import url("fonts.css") screen;
+@import url(//cdn.example.com/reset.css);
+
+:root {
+  --brand: #ff6600;
+  --gap: 8px;
+  --font: "Helvetica Neue", Arial, sans-serif;
+}
+
+/* A colon in a selector is not a property:
+   a:hover { color: red } stays a comment */
+a:hover, .btn:not(.disabled):focus-visible, li:nth-child(2n+1) {
+  color: var(--brand);
+  margin: -1px auto 0 .5em;
+  font: 12px/1.5 serif;
+  width: calc(100% - 2 * var(--gap)) !important;
+  background: url(data:image/png;base64,iVBORw0KGgo=) no-repeat;
+  border-image: url(http://example.com/border.png) 30 round;
+}
+
+input[data-x="a;b{c"] > span ~ em + b::after { content: "}"; }
+
+@media (min-width: 600px) and (max-width: 900px) {
+  .grid > .cell { display: grid; grid-template-columns: repeat(3, 1fr); }
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url(inter.woff2) format("woff2");
+}
+
+@keyframes pulse { from { opacity: 0 } 50% { opacity: .5 } to { opacity: 1 } }
+
+a{color:red;background:url(//cdn.example.com/x.png)}
+.empty {}

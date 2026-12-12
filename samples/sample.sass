@@ -1,0 +1,20 @@
+// Indented Sass
+$size: 12px
+$brand: #ff6600
+
+=button($bg, $radius: 4px)
+  background: $bg
+  border-radius: $radius
+
+.card
+  @extend %placeholder
+  +button($brand)
+  font: #{$size}/1.5 serif
+  /* block comment */
+  &:hover
+    color: red
+  .title, .subtitle
+    margin: 0 auto
+    background: url(//cdn.example.com/x.png)
+  @media (min-width: 600px)
+    padding: $size * 2

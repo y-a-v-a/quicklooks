@@ -1,0 +1,1112 @@
+[punct] sample.min.css
+[dim]   •  173 lines  •  5 KB  •  minified, line breaks added\n\n  1  
+[comment] /*! minified sample v1.0 */
+[literal] @charset
+[plain]  
+[string] "UTF-8"
+[punct] ;\n
+[dim]   2  
+[tag] .item-0
+[punct] {\n
+[dim]   3  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]   4  
+[plain]   
+[key] padding
+[punct] :
+[number] 0px
+[plain]  
+[number] 1px
+[punct] ;\n
+[dim]   5  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]   6  
+[plain]   
+[key] color
+[punct] :
+[number] #000fff
+[punct] ;\n
+[dim]   7  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]   8  
+[punct] }\n
+[dim]   9  
+[tag] .item-0:hover
+[punct] ,
+[tag] .item-0:focus-visible
+[punct] {\n
+[dim]  10  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  11  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 0px
+[punct] )
+[literal] !important
+[punct] \n
+[dim]  12  
+[punct] }\n
+[dim]  13  
+[tag] .item-1
+[punct] {\n
+[dim]  14  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]  15  
+[plain]   
+[key] padding
+[punct] :
+[number] 1px
+[plain]  
+[number] 2px
+[punct] ;\n
+[dim]  16  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]  17  
+[plain]   
+[key] color
+[punct] :
+[number] #111fff
+[punct] ;\n
+[dim]  18  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]  19  
+[punct] }\n
+[dim]  20  
+[tag] .item-1:hover
+[punct] ,
+[tag] .item-1:focus-visible
+[punct] {\n
+[dim]  21  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  22  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 1px
+[punct] )
+[literal] !important
+[punct] \n
+[dim]  23  
+[punct] }\n
+[dim]  24  
+[tag] .item-2
+[punct] {\n
+[dim]  25  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]  26  
+[plain]   
+[key] padding
+[punct] :
+[number] 2px
+[plain]  
+[number] 3px
+[punct] ;\n
+[dim]  27  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]  28  
+[plain]   
+[key] color
+[punct] :
+[number] #222fff
+[punct] ;\n
+[dim]  29  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]  30  
+[punct] }\n
+[dim]  31  
+[tag] .item-2:hover
+[punct] ,
+[tag] .item-2:focus-visible
+[punct] {\n
+[dim]  32  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  33  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 2px
+[punct] )
+[literal] !important
+[punct] \n
+[dim]  34  
+[punct] }\n
+[dim]  35  
+[tag] .item-3
+[punct] {\n
+[dim]  36  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]  37  
+[plain]   
+[key] padding
+[punct] :
+[number] 3px
+[plain]  
+[number] 4px
+[punct] ;\n
+[dim]  38  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]  39  
+[plain]   
+[key] color
+[punct] :
+[number] #333fff
+[punct] ;\n
+[dim]  40  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]  41  
+[punct] }\n
+[dim]  42  
+[tag] .item-3:hover
+[punct] ,
+[tag] .item-3:focus-visible
+[punct] {\n
+[dim]  43  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  44  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 3px
+[punct] )
+[literal] !important
+[punct] \n
+[dim]  45  
+[punct] }\n
+[dim]  46  
+[tag] .item-4
+[punct] {\n
+[dim]  47  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]  48  
+[plain]   
+[key] padding
+[punct] :
+[number] 4px
+[plain]  
+[number] 5px
+[punct] ;\n
+[dim]  49  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]  50  
+[plain]   
+[key] color
+[punct] :
+[number] #444fff
+[punct] ;\n
+[dim]  51  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]  52  
+[punct] }\n
+[dim]  53  
+[tag] .item-4:hover
+[punct] ,
+[tag] .item-4:focus-visible
+[punct] {\n
+[dim]  54  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  55  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 4px
+[punct] )
+[literal] !important
+[punct] \n
+[dim]  56  
+[punct] }\n
+[dim]  57  
+[tag] .item-5
+[punct] {\n
+[dim]  58  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]  59  
+[plain]   
+[key] padding
+[punct] :
+[number] 5px
+[plain]  
+[number] 6px
+[punct] ;\n
+[dim]  60  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]  61  
+[plain]   
+[key] color
+[punct] :
+[number] #555fff
+[punct] ;\n
+[dim]  62  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]  63  
+[punct] }\n
+[dim]  64  
+[tag] .item-5:hover
+[punct] ,
+[tag] .item-5:focus-visible
+[punct] {\n
+[dim]  65  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  66  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 5px
+[punct] )
+[literal] !important
+[punct] \n
+[dim]  67  
+[punct] }\n
+[dim]  68  
+[tag] .item-6
+[punct] {\n
+[dim]  69  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]  70  
+[plain]   
+[key] padding
+[punct] :
+[number] 6px
+[plain]  
+[number] 7px
+[punct] ;\n
+[dim]  71  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]  72  
+[plain]   
+[key] color
+[punct] :
+[number] #666fff
+[punct] ;\n
+[dim]  73  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]  74  
+[punct] }\n
+[dim]  75  
+[tag] .item-6:hover
+[punct] ,
+[tag] .item-6:focus-visible
+[punct] {\n
+[dim]  76  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  77  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 6px
+[punct] )
+[literal] !important
+[punct] \n
+[dim]  78  
+[punct] }\n
+[dim]  79  
+[tag] .item-7
+[punct] {\n
+[dim]  80  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]  81  
+[plain]   
+[key] padding
+[punct] :
+[number] 7px
+[plain]  
+[number] 8px
+[punct] ;\n
+[dim]  82  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]  83  
+[plain]   
+[key] color
+[punct] :
+[number] #777fff
+[punct] ;\n
+[dim]  84  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]  85  
+[punct] }\n
+[dim]  86  
+[tag] .item-7:hover
+[punct] ,
+[tag] .item-7:focus-visible
+[punct] {\n
+[dim]  87  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  88  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 7px
+[punct] )
+[literal] !important
+[punct] \n
+[dim]  89  
+[punct] }\n
+[dim]  90  
+[tag] .item-8
+[punct] {\n
+[dim]  91  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim]  92  
+[plain]   
+[key] padding
+[punct] :
+[number] 8px
+[plain]  
+[number] 9px
+[punct] ;\n
+[dim]  93  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim]  94  
+[plain]   
+[key] color
+[punct] :
+[number] #888fff
+[punct] ;\n
+[dim]  95  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim]  96  
+[punct] }\n
+[dim]  97  
+[tag] .item-8:hover
+[punct] ,
+[tag] .item-8:focus-visible
+[punct] {\n
+[dim]  98  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim]  99  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 8px
+[punct] )
+[literal] !important
+[punct] \n
+[dim] 100  
+[punct] }\n
+[dim] 101  
+[tag] .item-9
+[punct] {\n
+[dim] 102  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim] 103  
+[plain]   
+[key] padding
+[punct] :
+[number] 9px
+[plain]  
+[number] 10px
+[punct] ;\n
+[dim] 104  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim] 105  
+[plain]   
+[key] color
+[punct] :
+[number] #999fff
+[punct] ;\n
+[dim] 106  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim] 107  
+[punct] }\n
+[dim] 108  
+[tag] .item-9:hover
+[punct] ,
+[tag] .item-9:focus-visible
+[punct] {\n
+[dim] 109  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim] 110  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 9px
+[punct] )
+[literal] !important
+[punct] \n
+[dim] 111  
+[punct] }\n
+[dim] 112  
+[tag] .item-10
+[punct] {\n
+[dim] 113  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim] 114  
+[plain]   
+[key] padding
+[punct] :
+[number] 10px
+[plain]  
+[number] 11px
+[punct] ;\n
+[dim] 115  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim] 116  
+[plain]   
+[key] color
+[punct] :
+[number] #000fff
+[punct] ;\n
+[dim] 117  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim] 118  
+[punct] }\n
+[dim] 119  
+[tag] .item-10:hover
+[punct] ,
+[tag] .item-10:focus-visible
+[punct] {\n
+[dim] 120  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim] 121  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 10px
+[punct] )
+[literal] !important
+[punct] \n
+[dim] 122  
+[punct] }\n
+[dim] 123  
+[tag] .item-11
+[punct] {\n
+[dim] 124  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim] 125  
+[plain]   
+[key] padding
+[punct] :
+[number] 11px
+[plain]  
+[number] 12px
+[punct] ;\n
+[dim] 126  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim] 127  
+[plain]   
+[key] color
+[punct] :
+[number] #111fff
+[punct] ;\n
+[dim] 128  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim] 129  
+[punct] }\n
+[dim] 130  
+[tag] .item-11:hover
+[punct] ,
+[tag] .item-11:focus-visible
+[punct] {\n
+[dim] 131  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim] 132  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 11px
+[punct] )
+[literal] !important
+[punct] \n
+[dim] 133  
+[punct] }\n
+[dim] 134  
+[tag] .item-12
+[punct] {\n
+[dim] 135  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim] 136  
+[plain]   
+[key] padding
+[punct] :
+[number] 12px
+[plain]  
+[number] 13px
+[punct] ;\n
+[dim] 137  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim] 138  
+[plain]   
+[key] color
+[punct] :
+[number] #222fff
+[punct] ;\n
+[dim] 139  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim] 140  
+[punct] }\n
+[dim] 141  
+[tag] .item-12:hover
+[punct] ,
+[tag] .item-12:focus-visible
+[punct] {\n
+[dim] 142  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim] 143  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 12px
+[punct] )
+[literal] !important
+[punct] \n
+[dim] 144  
+[punct] }\n
+[dim] 145  
+[tag] .item-13
+[punct] {\n
+[dim] 146  
+[plain]   
+[key] margin
+[punct] :
+[number] 0
+[plain]  auto
+[punct] ;\n
+[dim] 147  
+[plain]   
+[key] padding
+[punct] :
+[number] 13px
+[plain]  
+[number] 14px
+[punct] ;\n
+[dim] 148  
+[plain]   
+[key] font
+[punct] :
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim] 149  
+[plain]   
+[key] color
+[punct] :
+[number] #333fff
+[punct] ;\n
+[dim] 150  
+[plain]   
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMCcgaGVpZ2h0PScxMCc+PHJlY3Qgd2lkdGg9JzEwJyBoZWlnaHQ9JzEwJyBmaWxsPSdyZWQnLz48L3N2Zz4=
+[punct] )
+[plain]  no-repeat
+[punct] \n
+[dim] 151  
+[punct] }\n
+[dim] 152  
+[tag] .item-13:hover
+[punct] ,
+[tag] .item-13:focus-visible
+[punct] {\n
+[dim] 153  
+[plain]   
+[key] color
+[punct] :
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim] 154  
+[plain]   
+[key] width
+[punct] :
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 13px
+[punct] )
+[literal] !important
+[punct] \n
+[dim] 155  
+[punct] }\n
+[dim] 156  
+[literal] @media
+[plain]  
+[punct] (
+[key] min-width
+[punct] :
+[number] 600px
+[punct] ){\n
+[dim] 157  
+[plain]   
+[tag] .grid
+[punct] >
+[tag] .cell
+[punct] {\n
+[dim] 158  
+[plain]     
+[key] display
+[punct] :
+[plain] grid
+[punct] ;\n
+[dim] 159  
+[plain]     
+[key] grid-template-columns
+[punct] :
+[key] repeat
+[punct] (
+[number] 3
+[punct] ,
+[number] 1fr
+[punct] )\n
+[dim] 160  
+[plain]   
+[punct] }\n
+[dim] 161  
+[plain]   
+[literal] @supports
+[plain]  
+[punct] (
+[key] display
+[punct] :
+[plain] grid
+[punct] ){\n
+[dim] 162  
+[plain]     
+[tag] .cell
+[punct] {\n
+[dim] 163  
+[plain]       
+[key] margin
+[punct] :
+[number] 0
+[punct] \n
+[dim] 164  
+[plain]     
+[punct] }\n
+[dim] 165  
+[plain]   
+[punct] }\n
+[dim] 166  
+[punct] }\n
+[dim] 167  
+[tag] a[href=
+[string] "x;y{z"
+[tag] ]::after
+[punct] {\n
+[dim] 168  
+[plain]   
+[key] content
+[punct] :
+[string] "};"
+[punct] \n
+[dim] 169  
+[punct] }\n
+[dim] 170  
+[literal] @font-face
+[punct] {\n
+[dim] 171  
+[plain]   
+[key] font-family
+[punct] :
+[plain] Inter
+[punct] ;\n
+[dim] 172  
+[plain]   
+[key] src
+[punct] :
+[key] url
+[punct] (
+[string] inter.woff2
+[punct] )
+[plain]  
+[key] format
+[punct] (
+[string] "woff2"
+[punct] )\n
+[dim] 173  
+[punct] }\n

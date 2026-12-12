@@ -1,0 +1,127 @@
+[punct] sample.sass
+[dim]   •  20 lines  •  373 bytes\n\n 1  
+[comment] // Indented Sass
+[punct] \n
+[dim]  2  
+[literal] $size
+[punct] :
+[plain]  
+[number] 12px
+[punct] \n
+[dim]  3  
+[literal] $brand
+[punct] :
+[plain]  
+[number] #ff6600
+[punct] \n
+[dim]  4  
+[punct] \n
+[dim]  5  
+[literal] =button
+[punct] (
+[literal] $bg
+[punct] ,
+[plain]  
+[literal] $radius
+[punct] :
+[plain]  
+[number] 4px
+[punct] )\n
+[dim]  6  
+[plain]   
+[key] background
+[punct] :
+[plain]  
+[literal] $bg
+[punct] \n
+[dim]  7  
+[plain]   
+[key] border-radius
+[punct] :
+[plain]  
+[literal] $radius
+[punct] \n
+[dim]  8  
+[punct] \n
+[dim]  9  
+[tag] .card
+[punct] \n
+[dim] 10  
+[plain]   
+[literal] @extend
+[plain]  %placeholder
+[punct] \n
+[dim] 11  
+[plain]   
+[literal] +button
+[punct] (
+[literal] $brand
+[punct] )\n
+[dim] 12  
+[plain]   
+[key] font
+[punct] :
+[plain]  
+[literal] #{$size}
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] \n
+[dim] 13  
+[plain]   
+[comment] /* block comment */
+[punct] \n
+[dim] 14  
+[plain]   
+[punct] &
+[tag] :hover
+[punct] \n
+[dim] 15  
+[plain]     
+[key] color
+[punct] :
+[plain]  red
+[punct] \n
+[dim] 16  
+[plain]   
+[tag] .title
+[punct] ,
+[plain]  
+[tag] .subtitle
+[punct] \n
+[dim] 17  
+[plain]     
+[key] margin
+[punct] :
+[plain]  
+[number] 0
+[plain]  auto
+[punct] \n
+[dim] 18  
+[plain]     
+[key] background
+[punct] :
+[plain]  
+[key] url
+[punct] (
+[string] //cdn.example.com/x.png
+[punct] )\n
+[dim] 19  
+[plain]   
+[literal] @media
+[plain]  
+[punct] (
+[key] min-width
+[punct] :
+[plain]  
+[number] 600px
+[punct] )\n
+[dim] 20  
+[plain]     
+[key] padding
+[punct] :
+[plain]  
+[literal] $size
+[plain]  * 
+[number] 2
+[punct] \n
