@@ -15,11 +15,12 @@ renders plain, syntax coloured, installed to `~/Applications` — no sudo, no
 | `*.Dockerfile` `*.Containerfile` | `nl.vincentbruijn.dockerfile` | `DockerfilePreviewer` | nothing |
 | dotfiles, `Dockerfile`, `Brewfile` and other extensionless text, SQLite and archives | `public.data` | `DotfilePreviewer` | nothing |
 | `.conf` `.env` `.tf` `.lock` `.properties` `.service` … | `nl.vincentbruijn.config-text` | `DotfilePreviewer` | nothing |
-| `.go` `.rs` `.kt` `.dart` `.zig` `.lua` `.nix` `.vue` `.vm` `.jsp` `.snap` `.http` `.drl` … | `nl.vincentbruijn.source-text` | `DotfilePreviewer` | nothing |
+| `.go` `.rs` `.kt` `.dart` `.zig` `.lua` `.nix` `.scss` `.sass` `.less` `.styl` `.pcss` `.postcss` `.vue` `.vm` `.jsp` `.snap` `.http` `.drl` … | `nl.vincentbruijn.source-text` | `DotfilePreviewer` | nothing |
 | `.py` | `public.python-script` | `DotfilePreviewer` | plain built-in preview |
 | `.sql` | `org.iso.sql` or Sequel Ace's `com.sequel-ace.sequel-ace.sql`, whichever an installed app declares, else `nl.vincentbruijn.source-text` | `DotfilePreviewer` | plain built-in preview, or nothing |
 | `.php` `.phtml` | `public.php-script` | `DotfilePreviewer` | plain built-in preview |
 | `.js` `.mjs` | `com.netscape.javascript-source` | `DotfilePreviewer` | plain built-in preview |
+| `.css` | `public.css` | `DotfilePreviewer` | plain built-in preview |
 | `.sqlite` `.sqlite3` `.db` `.db3` `.s3db` `.sl3` `.gpkg` `.mbtiles` | `nl.vincentbruijn.sqlite` | `SQLitePreviewer` | nothing |
 | `.plist` `.entitlements` `.xcprivacy` `.stringsdict` | `com.apple.property-list` and its Xcode subtypes | `PlistPreviewer` | plain built-in preview |
 | `.xml` | `public.xml` | `XMLPreviewer` | plain built-in preview |
@@ -257,6 +258,22 @@ from a division (a slash after `}`, `await`, `yield` or a `for` header's `of`, o
 further on the line), nothing is guessed: the rest is shown as it is. A `.jsx` file is left as it is, since
 a line break inside JSX text would change that text. JSX in a `.js` file is
 not recognized: a minifier compiles it away first, so a minified file has none.
+
+**Stylesheets** (`.css`, `.scss`, `.sass`, `.less`, `.styl`, `.pcss`, `.postcss`)
+are coloured by what each part is: selectors, properties, values, at-rules,
+variables, numbers with their units, `url(…)`. What a word is depends on where
+it stands, so this follows the structure instead of a keyword list: the braces
+for CSS, SCSS, Less and PostCSS, the indentation for Sass and Stylus. A
+line is a declaration or a selector by the few characters that follow its
+first colon (`a:hover` against `color: red`), so it colours rather than parses
+and a wrong guess stays on its line. A few rare forms can get a different
+colour: nested properties, a custom property holding a block, Less guards and
+Stylus that mixes braces with indentation. Nesting past 40 levels falls back to
+the comment, string and number colours of any other source file. A minified
+sheet gets line breaks like minified JavaScript, but only on its long lines;
+the rest of the file is left as written. Fenced `css`, `scss`, `sass`, `less`
+and `styl` blocks in Markdown use the same colours. If another app also claims
+`public.css`, macOS picks which one previews `.css`.
 
 **Property lists** are XML, so they are highlighted like markup, with the text
 inside `<key>`, `<string>`, `<integer>`, `<real>` and `<date>` coloured by

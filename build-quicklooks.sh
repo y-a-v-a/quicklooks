@@ -11,11 +11,12 @@
 #   DockerfilePreviewer   nl.vincentbruijn.dockerfile          *.Dockerfile *.Containerfile
 #   DotfilePreviewer      public.data,                         .zshrc .gitconfig Dockerfile,
 #                         nl.vincentbruijn.config-text,        .conf .env .go .rs .tf …
-#                         nl.vincentbruijn.source-text,        .py .sql .php .js
+#                         nl.vincentbruijn.source-text,        .py .sql .php .js .css .scss .sass
 #                         public.python-script, Sequel Ace's
 #                         com.sequel-ace.sequel-ace.sql,
 #                         public.php-script,
-#                         com.netscape.javascript-source
+#                         com.netscape.javascript-source,
+#                         public.css
 #   SQLitePreviewer       nl.vincentbruijn.sqlite              .sqlite .sqlite3 .db .db3 .s3db
 #                                                              .sl3 .gpkg .mbtiles
 #   PlistPreviewer        com.apple.property-list and the      .plist .entitlements .xcprivacy
@@ -81,7 +82,7 @@ EXTENSIONS=(
   "JSONPreviewer:json:public.json,nl.vincentbruijn.jsonc,nl.vincentbruijn.json5:Formats/JSON/JSONValue.swift Formats/JSON/JSONLRenderer.swift Formats/JSON/JSONCRenderer.swift Formats/JSON/JSONRenderer.swift Formats/JSON/JSONPreviewViewController.swift"
   "JSONLPreviewer:jsonl:nl.vincentbruijn.jsonl:Formats/JSON/JSONValue.swift Formats/JSON/JSONLRenderer.swift Formats/JSON/JSONLPreviewViewController.swift"
   "DockerfilePreviewer:dockerfile:nl.vincentbruijn.dockerfile:Formats/Dockerfile/DockerfileRenderer.swift Formats/Dockerfile/DockerfilePreviewViewController.swift"
-  "DotfilePreviewer:dotfile:public.data,nl.vincentbruijn.config-text,nl.vincentbruijn.source-text,public.python-script,com.sequel-ace.sequel-ace.sql,org.iso.sql,public.php-script,com.netscape.javascript-source:Formats/Dockerfile/DockerfileRenderer.swift Formats/INI/INIRenderer.swift Formats/YAML/YAMLRenderer.swift Formats/JSON/JSONValue.swift Formats/JSON/JSONLRenderer.swift Formats/JSON/JSONCRenderer.swift Formats/JSON/JSONRenderer.swift Formats/Dotfile/PlainTextRenderer.swift Formats/Dotfile/Languages.swift Formats/Dotfile/CodeReflow.swift Formats/SQLite/SQLiteRenderer.swift Formats/ClassFile/ClassFileRenderer.swift Formats/Archive/ArchiveRenderer.swift Formats/Dotfile/DotfileRenderer.swift Formats/Dotfile/DotfilePreviewViewController.swift"
+  "DotfilePreviewer:dotfile:public.data,nl.vincentbruijn.config-text,nl.vincentbruijn.source-text,public.python-script,com.sequel-ace.sequel-ace.sql,org.iso.sql,public.php-script,com.netscape.javascript-source,public.css:Formats/CSS/CSSUnits.swift Formats/CSS/CSSScanner.swift Formats/CSS/CSSBlocks.swift Formats/CSS/CSSIndented.swift Formats/CSS/CSSReflow.swift Formats/CSS/CSSRenderer.swift Formats/Dockerfile/DockerfileRenderer.swift Formats/INI/INIRenderer.swift Formats/YAML/YAMLRenderer.swift Formats/JSON/JSONValue.swift Formats/JSON/JSONLRenderer.swift Formats/JSON/JSONCRenderer.swift Formats/JSON/JSONRenderer.swift Formats/Dotfile/PlainTextRenderer.swift Formats/Dotfile/Languages.swift Formats/Dotfile/CodeReflow.swift Formats/SQLite/SQLiteRenderer.swift Formats/ClassFile/ClassFileRenderer.swift Formats/Archive/ArchiveRenderer.swift Formats/Dotfile/DotfileRenderer.swift Formats/Dotfile/DotfilePreviewViewController.swift"
   "SQLitePreviewer:sqlite:nl.vincentbruijn.sqlite:Formats/SQLite/SQLiteRenderer.swift Formats/SQLite/SQLitePreviewViewController.swift"
   "PlistPreviewer:plist:com.apple.property-list,com.apple.xcode.entitlements-property-list,com.apple.xcode.app-privacy-property-list,com.apple.xcode.strings-dictionary:Formats/XML/XMLHighlighter.swift Formats/Plist/PlistRenderer.swift Formats/Plist/PlistPreviewViewController.swift"
   "XMLPreviewer:xml:public.xml,nl.vincentbruijn.xml-text:Formats/XML/XMLHighlighter.swift Formats/XML/XMLRenderer.swift Formats/XML/XMLPreviewViewController.swift"
@@ -90,7 +91,7 @@ EXTENSIONS=(
   "ClassFilePreviewer:classfile:com.sun.java-class:Formats/ClassFile/ClassFileRenderer.swift Formats/ClassFile/ClassFilePreviewViewController.swift"
   "LogPreviewer:log:com.apple.log:Formats/Log/LogRenderer.swift Formats/Log/LogPreviewViewController.swift"
   "FontPreviewer:font:nl.vincentbruijn.woff2,nl.vincentbruijn.woff:Formats/Font/FontRenderer.swift Formats/Font/FontPreviewViewController.swift"
-  "MarkdownPreviewer:markdown:net.daringfireball.markdown:Formats/Dotfile/PlainTextRenderer.swift Formats/Dotfile/Languages.swift Formats/Dotfile/CodeReflow.swift Formats/Markdown/MarkdownStyle.swift Formats/Markdown/MarkdownCode.swift Formats/Markdown/MarkdownRenderer.swift Formats/Markdown/MarkdownSourceRenderer.swift Formats/Markdown/MarkdownPreviewViewController.swift"
+  "MarkdownPreviewer:markdown:net.daringfireball.markdown:Formats/CSS/CSSUnits.swift Formats/CSS/CSSScanner.swift Formats/CSS/CSSBlocks.swift Formats/CSS/CSSIndented.swift Formats/CSS/CSSReflow.swift Formats/CSS/CSSRenderer.swift Formats/Dotfile/PlainTextRenderer.swift Formats/Dotfile/Languages.swift Formats/Dotfile/CodeReflow.swift Formats/Markdown/MarkdownStyle.swift Formats/Markdown/MarkdownCode.swift Formats/Markdown/MarkdownRenderer.swift Formats/Markdown/MarkdownSourceRenderer.swift Formats/Markdown/MarkdownPreviewViewController.swift"
   "FolderPreviewer:folder:public.folder:Formats/Folder/FolderListing.swift Formats/Folder/FolderTable.swift Formats/Folder/FolderPathBar.swift Formats/Folder/FolderPreviewViewController.swift"
 )
 SHARED="Core/PreviewConfig.swift Core/PreviewStyle.swift Core/TextPreviewController.swift Core/TextSource.swift Core/ByteReader.swift"
@@ -103,7 +104,7 @@ SHARED="Core/PreviewConfig.swift Core/PreviewStyle.swift Core/TextPreviewControl
 CONFIG_EXTS="env envrc conf properties lock service socket timer mount target desktop
   gitconfig editorconfig npmrc gitignore gitattributes dockerignore tf tfvars hcl nomad"
 SOURCE_EXTS="go rs kt kts dart zig gradle groovy scala sc cs fsx jsx cjs v sv svh sol
-  prisma cue scss less styl hx vala wgsl cu ino jsonnet libsonnet nix lua hs elm purs
+  prisma cue scss less styl sass pcss postcss hx vala wgsl cu ino jsonnet libsonnet nix lua hs elm purs
   clj cljs cljc el lisp scm rkt asm vim fish zsh-theme cmake bzl bazel star rake gemspec
   podspec awk sed ps1 psm1 jl ex exs rego just gql graphql vue svelte astro mdx
   vm jsp snap http drl pyw pyi sql"

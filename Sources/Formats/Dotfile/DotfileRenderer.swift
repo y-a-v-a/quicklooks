@@ -17,6 +17,7 @@ enum DotfileRenderer {
     private enum Kind {
         case dockerfile, ini, toml, jsonOrYAML
         case text(PlainTextRenderer.Syntax)
+        case css(CSSRenderer.Dialect)
     }
 
     static func render(url: URL) throws -> NSAttributedString {
@@ -32,6 +33,7 @@ enum DotfileRenderer {
         case .jsonOrYAML:  return try firstByteIsBracket(url)
                                ? JSONRenderer.render(url: url) : YAMLRenderer.render(url: url)
         case .text(let syntax): return try PlainTextRenderer.render(url: url, syntax: syntax)
+        case .css(let dialect): return try CSSRenderer.render(url: url, dialect: dialect)
         }
     }
 
@@ -58,7 +60,7 @@ enum DotfileRenderer {
     /// Latin-1 are left to TextSource, which names them in the header and
     /// still refuses a NUL.
     private static let typedExtensions: Set<String> = ["py", "pyw", "pyi", "js", "mjs", "cjs", "jsx",
-                                                       "php", "phtml", "sql"]
+                                                       "php", "phtml", "sql", "css"]
 
     private static func firstByteIsBracket(_ url: URL) throws -> Bool {
         let handle = try FileHandle(forReadingFrom: url)
@@ -126,8 +128,8 @@ enum DotfileRenderer {
 
     /// Unknown extensions resolve to `dyn.*`, which a `public.data` claim does
     /// not reach, so each of these also needs a declaration in the host app.
-    /// `.py`, `.sql`, `.js` and `.php` are declared elsewhere and claimed by
-    /// type instead.
+    /// `.py`, `.sql`, `.js`, `.php` and `.css` are declared elsewhere and
+    /// claimed by type instead.
     /// Tests/main.swift fails when one is missing from CONFIG_EXTS and
     /// SOURCE_EXTS in build-quicklooks.sh.
     private static let byExtension: [String: Kind] = {
@@ -143,10 +145,13 @@ enum DotfileRenderer {
             map[e] = .text(.hash)
         }
         for e in ["go", "rs", "kt", "kts", "dart", "zig", "gradle", "groovy", "scala", "sc", "cs",
-                  "fsx", "v", "sv", "svh", "sol", "prisma", "cue", "scss", "less",
-                  "styl", "hx", "vala", "wgsl", "cu", "ino", "jsonnet", "libsonnet"] {
+                  "fsx", "v", "sv", "svh", "sol", "prisma", "cue", "hx", "vala", "wgsl", "cu", "ino",
+                  "jsonnet", "libsonnet"] {
             map[e] = .text(.cLike)
         }
+        map["css"] = .css(.css)
+        for e in ["scss", "less", "pcss", "postcss"] { map[e] = .css(.scss) }
+        for e in ["sass", "styl"] { map[e] = .css(.sass) }
         for e in ["tf", "tfvars", "hcl", "nomad", "nix"] { map[e] = .text(.hcl) }
         for e in ["lua", "hs", "elm", "purs"] { map[e] = .text(.dashes) }
         for e in ["clj", "cljs", "cljc", "el", "lisp", "scm", "rkt", "asm"] {
