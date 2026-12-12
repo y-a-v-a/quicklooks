@@ -1,0 +1,34 @@
+@use "sass:math";
+// Variables, a map and interpolation
+$size: 12px;
+$colors: (primary: #ff6600, accent: #0066ff);
+$prefix: "app" !default;
+
+@mixin button($bg, $radius: 4px) {
+  background: $bg;
+  border-radius: $radius;
+  &:hover { background: darken($bg, 10%); }
+}
+
+%placeholder { margin: 0; }
+
+.#{$prefix}-card {
+  @extend %placeholder;
+  @include button(map-get($colors, primary));
+  font: #{$size}/1.5 serif; // line comment, not a url: http://example.com
+  #{$prop}-top: 1px;
+  &__icon { width: math.div($size, 2); }
+  &:not(.active) .title { color: red; }
+  @media (min-width: 600px) { padding: $size * 2; }
+  @include breakpoint(md) { display: none; }
+  font: {
+    family: $font;
+    size: 14px;
+  }
+  @if $size > 10px { margin: 0 } @else { margin: 1px }
+}
+
+.a { background: url(//cdn.example.com/x.png); }
+@each $name, $color in $colors {
+  .text-#{$name} { color: $color; }
+}

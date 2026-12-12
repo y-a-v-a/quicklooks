@@ -39,6 +39,12 @@ mentions `ERRORS` after `INFO` (it counts as info), and a service-wrapper line.
 `sample.log.gz` are small archives of the other samples. `sample.vm`,
 `sample.jsp`, `sample.http`, `sample.drl` and `sample.snap` check that `//` in a
 URL is not a comment, and that each language's own comment syntax is.
+`sample.css`, `sample.scss`, `sample.sass` and `sample.less` have selectors with
+colons (`a:hover`, `:not()`, `li:nth-child(2n+1)`), a `;` and `{` inside an
+attribute selector's string, `url()` without quotes holding `//`, `;` and
+`base64`, SCSS interpolation and maps, Less mixins and guards, and `//` that is
+a comment in everything but CSS. `sample.min.css` is one line and should come
+out broken up and indented, with the data URLs whole and `font: 12px/1.5` intact.
 `sample.config` is a .NET `web.config`: XML under an extension typed as TOML,
 so it must get the XML preview, not INI colours.
 Space-bar the `samples` folder itself for the folder previewer.

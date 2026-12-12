@@ -1,0 +1,313 @@
+[punct] sample.css
+[dim]   •  36 lines  •  1 KB\n\n 1  
+[literal] @charset
+[plain]  
+[string] "UTF-8"
+[punct] ;\n
+[dim]  2  
+[literal] @import
+[plain]  
+[key] url
+[punct] (
+[string] "fonts.css"
+[punct] )
+[plain]  screen
+[punct] ;\n
+[dim]  3  
+[literal] @import
+[plain]  
+[key] url
+[punct] (
+[string] //cdn.example.com/reset.css
+[punct] );\n
+[dim]  4  
+[punct] \n
+[dim]  5  
+[tag] :root
+[plain]  
+[punct] {\n
+[dim]  6  
+[plain]   
+[key] --brand
+[punct] :
+[plain]  
+[number] #ff6600
+[punct] ;\n
+[dim]  7  
+[plain]   
+[key] --gap
+[punct] :
+[plain]  
+[number] 8px
+[punct] ;\n
+[dim]  8  
+[plain]   
+[key] --font
+[punct] :
+[plain]  
+[string] "Helvetica Neue"
+[punct] ,
+[plain]  Arial
+[punct] ,
+[plain]  sans-serif
+[punct] ;\n
+[dim]  9  
+[punct] }\n
+[dim] 10  
+[punct] \n
+[dim] 11  
+[comment] /* A colon in a selector is not a property:
+[punct] \n
+[dim] 12  
+[comment]    a:hover { color: red } stays a comment */
+[punct] \n
+[dim] 13  
+[tag] a:hover
+[punct] ,
+[plain]  
+[tag] .btn:not(.disabled):focus-visible
+[punct] ,
+[plain]  
+[tag] li:nth-child(2n+1)
+[plain]  
+[punct] {\n
+[dim] 14  
+[plain]   
+[key] color
+[punct] :
+[plain]  
+[key] var
+[punct] (
+[literal] --brand
+[punct] );\n
+[dim] 15  
+[plain]   
+[key] margin
+[punct] :
+[plain]  
+[number] -1px
+[plain]  auto 
+[number] 0
+[plain]  
+[number] .5em
+[punct] ;\n
+[dim] 16  
+[plain]   
+[key] font
+[punct] :
+[plain]  
+[number] 12px
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;\n
+[dim] 17  
+[plain]   
+[key] width
+[punct] :
+[plain]  
+[key] calc
+[punct] (
+[number] 100%
+[plain]  - 
+[number] 2
+[plain]  * 
+[key] var
+[punct] (
+[literal] --gap
+[punct] ))
+[plain]  
+[literal] !important
+[punct] ;\n
+[dim] 18  
+[plain]   
+[key] background
+[punct] :
+[plain]  
+[key] url
+[punct] (
+[string] data:image/png;base64,iVBORw0KGgo=
+[punct] )
+[plain]  no-repeat
+[punct] ;\n
+[dim] 19  
+[plain]   
+[key] border-image
+[punct] :
+[plain]  
+[key] url
+[punct] (
+[string] http://example.com/border.png
+[punct] )
+[plain]  
+[number] 30
+[plain]  round
+[punct] ;\n
+[dim] 20  
+[punct] }\n
+[dim] 21  
+[punct] \n
+[dim] 22  
+[tag] input[data-x=
+[string] "a;b{c"
+[tag] ]
+[plain]  
+[punct] >
+[plain]  
+[tag] span
+[plain]  
+[punct] ~
+[plain]  
+[tag] em
+[plain]  
+[punct] +
+[plain]  
+[tag] b::after
+[plain]  
+[punct] {
+[plain]  
+[key] content
+[punct] :
+[plain]  
+[string] "}"
+[punct] ;
+[plain]  
+[punct] }\n
+[dim] 23  
+[punct] \n
+[dim] 24  
+[literal] @media
+[plain]  
+[punct] (
+[key] min-width
+[punct] :
+[plain]  
+[number] 600px
+[punct] )
+[plain]  and 
+[punct] (
+[key] max-width
+[punct] :
+[plain]  
+[number] 900px
+[punct] )
+[plain]  
+[punct] {\n
+[dim] 25  
+[plain]   
+[tag] .grid
+[plain]  
+[punct] >
+[plain]  
+[tag] .cell
+[plain]  
+[punct] {
+[plain]  
+[key] display
+[punct] :
+[plain]  grid
+[punct] ;
+[plain]  
+[key] grid-template-columns
+[punct] :
+[plain]  
+[key] repeat
+[punct] (
+[number] 3
+[punct] ,
+[plain]  
+[number] 1fr
+[punct] );
+[plain]  
+[punct] }\n
+[dim] 26  
+[punct] }\n
+[dim] 27  
+[punct] \n
+[dim] 28  
+[literal] @font-face
+[plain]  
+[punct] {\n
+[dim] 29  
+[plain]   
+[key] font-family
+[punct] :
+[plain]  
+[string] "Inter"
+[punct] ;\n
+[dim] 30  
+[plain]   
+[key] src
+[punct] :
+[plain]  
+[key] url
+[punct] (
+[string] inter.woff2
+[punct] )
+[plain]  
+[key] format
+[punct] (
+[string] "woff2"
+[punct] );\n
+[dim] 31  
+[punct] }\n
+[dim] 32  
+[punct] \n
+[dim] 33  
+[literal] @keyframes
+[plain]  pulse 
+[punct] {
+[plain]  
+[tag] from
+[plain]  
+[punct] {
+[plain]  
+[key] opacity
+[punct] :
+[plain]  
+[number] 0
+[plain]  
+[punct] }
+[plain]  
+[tag] 50%
+[plain]  
+[punct] {
+[plain]  
+[key] opacity
+[punct] :
+[plain]  
+[number] .5
+[plain]  
+[punct] }
+[plain]  
+[tag] to
+[plain]  
+[punct] {
+[plain]  
+[key] opacity
+[punct] :
+[plain]  
+[number] 1
+[plain]  
+[punct] }
+[plain]  
+[punct] }\n
+[dim] 34  
+[punct] \n
+[dim] 35  
+[tag] a
+[punct] {
+[key] color
+[punct] :
+[plain] red
+[punct] ;
+[key] background
+[punct] :
+[key] url
+[punct] (
+[string] //cdn.example.com/x.png
+[punct] )}\n
+[dim] 36  
+[tag] .empty
+[plain]  
+[punct] {}\n

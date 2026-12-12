@@ -1333,6 +1333,190 @@ expectRendered("ImpEx with HTML in a long cell",
                render(.impex, fixture("html.impex", "INSERT_UPDATE Product;code[unique=true];description\n;p1;\(htmlCell)\n")),
                contains: ["1 header", "2 lines", "more characters"], lacks: ["line breaks added"])
 
+// Stylesheets. `runs` are attribute runs as dump() writes them: `[color] text`.
+var stylesheets = 0
+func expectCSS(_ name: String, _ ext: String, _ code: String, runs: [String] = [], lacks: [String] = [],
+               contains: [String] = []) {
+    stylesheets += 1
+    let outcome = render(.dotfile, fixture("sheet\(stylesheets).\(ext)", code))
+    guard outcome.rendered else { return expect(name, false, outcome.summary) }
+    for run in runs { expectRun("\(ext): \(name)", outcome, run) }
+    for run in lacks {
+        expect("\(ext): \(name): has no run \(run)", !outcome.output.split(separator: "\n").contains(Substring(run)),
+               brief(plain(outcome.output)))
+    }
+    if !contains.isEmpty { expectRendered("\(ext): \(name)", outcome, contains: contains) }
+}
+
+func expectCSS(_ name: String, _ code: String, runs: [String] = [], lacks: [String] = [], contains: [String] = []) {
+    expectCSS(name, "css", code, runs: runs, lacks: lacks, contains: contains)
+}
+
+expectCSS("pseudo-class and empty block at the top level", "a:hover{}", runs: ["[tag] a:hover", "[punct] {}\\n"])
+expectCSS("minified declaration", "a{color:red}", runs: ["[tag] a", "[key] color", "[punct] :"])
+expectCSS("minified rule with a pseudo-class inside a rule", "scss", ".x{a:hover{color:red}b{margin:0}}",
+          runs: ["[tag] a:hover", "[key] color", "[tag] b", "[key] margin"])
+expectCSS("ampersand", "scss", ".x { &:hover { color: red } &-b { margin: 0 } }",
+          runs: ["[punct] &", "[tag] :hover", "[tag] -b", "[key] margin"])
+expectCSS("is() and not()", "scss", ".x { a:is(.b, .c) > p:not(.d) { color: red } }",
+          runs: ["[tag] p:not(.d)", "[key] color"])
+expectCSS("a string with ; and { in an attribute selector", "scss", ".x { [data-x=\"a;b{c\"] { color: red } margin: 0 }",
+          runs: ["[string] \"a;b{c\"", "[key] color", "[key] margin"])
+expectCSS("interpolation as a property", "scss", ".a { #{$x}: 1px; color: red }",
+          runs: ["[literal] #{$x}", "[number] 1px", "[key] color"])
+expectCSS("interpolation in a selector", "scss", ".a-#{$b} { color: red }\n.c { margin: 0 }",
+          runs: ["[tag] .a-", "[literal] #{$b}", "[key] color", "[tag] .c", "[key] margin"])
+expectCSS("include with and without a block", "scss", ".a { @include x; @include y { color: red } margin: 0 }",
+          runs: ["[literal] @include", "[key] color", "[key] margin"])
+expectCSS("a Less mixin call", "less", ".a { .m(); color: red }", runs: ["[tag] .m()", "[key] color"])
+expectCSS("a Sass map", "scss", "$map: (a: b);\n.x { color: red }", runs: ["[literal] $map", "[key] a", "[tag] .x", "[key] color"])
+expectCSS("variables in a Less file", "less", "@c: red;\n.x { color: @c }", runs: ["[literal] @c", "[key] color"])
+for (ext, code) in [("css", "a{background:url(//cdn/x.png);color:red}"), ("scss", "a { b: url(//cdn/x.png); color: red }")] {
+    expectCSS("url without quotes holds //", ext, code, runs: ["[string] //cdn/x.png", "[key] color"], lacks: ["[comment] //cdn/x.png"])
+}
+expectCSS("url with a scheme", "scss", "a { b: url(http://x/y.png); color: red }", runs: ["[string] http://x/y.png", "[key] color"])
+expectCSS("import of a url", "scss", "@import url(//x/a.css);\na { color: red }", runs: ["[string] //x/a.css", "[key] color"])
+for ext in ["css", "scss"] {
+    expectCSS("data url with ; and ,", ext, "a { b: url(data:image/png;base64,AAA=); color: red }",
+              runs: ["[string] data:image/png;base64,AAA=", "[key] color"])
+}
+expectCSS("// is no comment in CSS", "a { b: c }\n// x\n.d { color: red }", lacks: ["[comment] // x"])
+expectCSS("a } without a {", "} a { color: red }\n}}}\nb { margin: 0 }", runs: ["[key] color", "[key] margin"])
+expectCSS("nesting 40 deep", "scss", String(repeating: "a{", count: 40) + "color:red" + String(repeating: "}", count: 40),
+          runs: ["[key] color"])
+let deepFallback = String(repeating: "a{", count: 41) + "\n/* note */ color: \"red\"; width: 10;"
+expectCSS("nesting 41 deep gives the plain colors for the rest", "scss", deepFallback,
+          runs: ["[comment] /* note */", "[string] \"red\"", "[number] 10"], lacks: ["[key] color"])
+expectCSS("an unclosed comment", "a { color: red; }\n/* never closed\nb { margin: 0 }", runs: ["[key] color"],
+          contains: ["b { margin: 0 }"])
+expectCSS("an unclosed string stays on its line", "a { content: \"abc }\nb { color: red }", runs: ["[key] color"],
+          lacks: ["[string] \"abc }"])
+expectCSS("CRLF and tabs", "a {\r\n\tcolor: red;\r\n}\r\n", runs: ["[key] color"])
+expectRendered("CRLF is folded", render(.dotfile, fixture("crlf.css", "a {\r\n  color: red;\r\n}\r\n")), lacks: ["\r"])
+expectRendered("a stylesheet with a byte order mark",
+               render(.dotfile, fixture("bom.css", bom + Array("@charset \"UTF-8\";\na{color:red}\n".utf8))), lacks: ["\u{FEFF}"])
+expectCSS("@charset", "@charset \"UTF-8\";\na{color:red}", runs: ["[literal] @charset", "[string] \"UTF-8\"", "[key] color"])
+for (ext, code) in [("scss", "// c\n/* d */\na { b: \"s\" 'q' 42; }\n"), ("less", "// c\n/* d */\na { b: \"s\" 'q' 42; }\n"),
+                    ("styl", "// c\n/* d */\na\n  b: \"s\" 'q' 42\n")] {
+    expectCSS("comments, strings and numbers", ext, code,
+              runs: ["[comment] // c", "[comment] /* d */", "[string] \"s\"", "[string] 'q'", "[number] 42"])
+}
+expectCSS("indented Sass", "sass", ".card\n  color: red\n  &:hover\n    color: blue\n$v: 1px\n",
+          runs: ["[tag] .card", "[key] color", "[tag] :hover", "[literal] $v"])
+expectCSS("Stylus without colons", "styl", "a\n  color red\n  b, c\n    margin 0\n", runs: ["[tag] a", "[key] color", "[key] margin"])
+expectCSS("PostCSS", "pcss", "a { &:hover { color: red } } // c", runs: ["[key] color", "[comment] // c"])
+expectRendered("a stylesheet in UTF-16",
+               render(.dotfile, fixture("utf16.css", [0xFF, 0xFE] + "a{color:red}\n".utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })),
+               contains: ["a{color:red}", "UTF-16"])
+expectRendered("a stylesheet in Latin-1",
+               render(.dotfile, fixture("latin1.css", Array("a::after{content:\"caf".utf8) + [0xE9] + Array("\"}\n".utf8))),
+               contains: ["caf\u{E9}", "Latin-1"])
+expect("binary behind a .css name is thrown back", render(.dotfile, fixture("nul.css", [0x61, 0x7B, 0x00, 0x7D])).threw)
+expect("binary behind a .scss name is thrown back", render(.dotfile, fixture("nul.scss", [0x61, 0x7B, 0x00, 0x7D])).threw)
+
+let rule = ".x{color:red;margin:0 auto;font:12px/1.5 serif}"
+expectRendered("CSS with only short lines is left as it is",
+               render(.dotfile, fixture("short.css", rule + "\n" + rule + "\n")), contains: [rule + "\n"],
+               lacks: ["line breaks added"])
+let longCSS = "a { color: red }\n" + String(repeating: rule, count: 120) + "\nb { margin: 0 }\n"
+expectRendered("only the long line of a stylesheet gets line breaks",
+               render(.dotfile, fixture("mixed.css", longCSS)),
+               contains: ["a { color: red }\n", ".x{\n", "color:red;\n", "font:12px/1.5 serif\n", "}\n", "b { margin: 0 }\n",
+                          "minified, line breaks added"])
+expectRendered("strings, comments and urls are not split",
+               render(.dotfile, fixture("keep.css", "a{b:\"x;y{z}\";c:url(data:a;b,c);/* d;e{f} */g:h}"
+                                        + String(repeating: rule, count: 120))),
+               contains: ["b:\"x;y{z}\";\n", "c:url(data:a;b,c);\n", "/* d;e{f} */g:h\n"])
+expectRendered("a very deeply nested minified line is not indented without limit",
+               render(.dotfile, fixture("deep.css", String(repeating: "a{", count: 300) + String(repeating: rule, count: 120))),
+               contains: ["minified"], lacks: [String(repeating: " ", count: 100)])
+let longRules = String(repeating: "a{b:c}", count: 1800)
+expectRendered("minified CSS stops at 5,000 lines", render(.dotfile, fixture("many.css", longRules + "/* end */")),
+               contains: ["5000 lines", "truncated"], lacks: ["/* end */"])
+let dataRules = String(repeating: "a{b:url(data:x;y)}", count: 1800)
+expectRendered("minified CSS cut inside a url keeps it whole", render(.dotfile, fixture("data.css", dataRules)),
+               contains: ["b:url(data:x;y)\n", "truncated"], lacks: ["data:x;\n"])
+let cssRule = ".a{color:red;margin:0 auto;background:url(data:x;base64,AAAA)}"
+expectRendered("4 MB of CSS on one line, colored and broken up",
+               render(.dotfile, fixture("big.css", String(repeating: cssRule, count: 4_300_000 / cssRule.count))),
+               contains: ["5000 lines", "minified, line breaks added", "truncated"], within: 2)
+expectRendered("4 MB of SCSS in one declaration",
+               render(.dotfile, fixture("one.scss", "a{b:" + String(repeating: "1px ", count: 1_000_000) + "}")),
+               contains: ["more characters"], within: 2)
+// A quote that fails to close leaves no later quote on its line to open, so only `url(` needs a memory of
+// failing; this line of unclosed urls is quadratic without it.
+expectRendered("a megabyte of unclosed urls on one line",
+               render(.dotfile, fixture("urls.css", "a{" + String(repeating: "b:url(d ", count: 400_000) + "}")),
+               contains: ["more characters"], within: 2)
+expectRendered("a megabyte of unclosed quotes",
+               render(.dotfile, fixture("quotes.css", "a{" + String(repeating: "b:\"c\\\" '", count: 200_000) + "}")),
+               contains: ["more characters"], within: 2)
+expectRendered("4 MB of statements that each open a parenthesis and never close it",
+               render(.dotfile, fixture("parens.css", "a{" + String(repeating: "x(;", count: 1_300_000) + "}")),
+               contains: ["more characters"], within: 2)
+
+// `//` and url( in the scanner.
+expectCSS("// is not a comment inside url(#{...})", "scss", ".a { background: url(#{$base}//x.png); color: red; }\n.b { c: d }",
+          runs: ["[key] color", "[tag] .b", "[key] c"], lacks: ["[comment] //x.png); color: red; }"])
+expectCSS("// is a comment again after url($var)", "scss", ".a { b: url($base) c; // note\n  d: e }",
+          runs: ["[comment] // note", "[key] d"])
+expectCSS("// after a colon in a variable is no comment", "scss", "$u: http://x;\n.a { color: red }",
+          runs: ["[literal] $u", "[tag] .a", "[key] color"], lacks: ["[comment] //x;"])
+expectCSS("// after a colon in a value is no comment", "scss", "a { b: http://x; c: d }",
+          runs: ["[key] b", "[key] c"], lacks: ["[comment] //x; c: d }"])
+expectCSS("a Less interpolation as a property name", "less", ".a { @{prop}-color: red; margin: 0 }\n.b { c: d }",
+          runs: ["[literal] @{prop}", "[key] -color", "[key] margin", "[tag] .b", "[key] c"])
+let fallbackInComment = String(repeating: "a{", count: 40) + "\n/* note\n more */ a{ \"s\" 12; color: red }\n"
+expectCSS("the plain colors start inside a comment from an earlier line", "scss", fallbackInComment,
+          runs: ["[comment]  more */", "[string] \"s\"", "[number] 12"])
+
+// Line breaks, called directly: how the lines come out is the point here.
+let shortRule = "a{b:c}"
+let reflowShort = (0..<4999).map { _ in shortRule }
+let unbreakable = "/*" + String(repeating: "x", count: 5100) + "*/"
+let fullThenMore = CSSReflow.reflow((reflowShort + [unbreakable, "b{c:d}"]).joined(separator: "\n"),
+                                    limit: 5000, maxLines: 5000, lineComments: false)
+expect("reflow says so when the line cap is reached before a last line",
+       fullThenMore.stoppedEarly && fullThenMore.text.components(separatedBy: "\n").count == 5000,
+       "stoppedEarly \(fullThenMore.stoppedEarly), \(fullThenMore.text.components(separatedBy: "\n").count) lines")
+let fullAtEnd = CSSReflow.reflow((reflowShort + [unbreakable, "  "]).joined(separator: "\n"),
+                                 limit: 5000, maxLines: 5000, lineComments: false)
+expect("reflow does not say so when only blank space is left", !fullAtEnd.stoppedEarly)
+
+let keepers = "a{b:'x;y{z}';c:#{a;b}d:e;f:@{g;h}}" + String(repeating: rule, count: 300)
+let keptText = CSSReflow.reflow(keepers, limit: 5000, maxLines: 5000, lineComments: true).text
+expect("reflow keeps apostrophe strings and interpolations whole",
+       keptText.contains("b:'x;y{z}';\n") && keptText.contains("c:#{a;b}d:e;\n") && keptText.contains("f:@{g;h}\n"),
+       brief(keptText))
+
+let commentTail = " note " + String(repeating: "a{b:c;} ", count: 800) + "*/ .y{c:d;e:f}"
+let afterBlock = CSSReflow.reflow("/* start\n" + commentTail, limit: 5000, maxLines: 5000, lineComments: false).text
+    .components(separatedBy: "\n")
+let blockOK = afterBlock.count > 2 && afterBlock[1].hasPrefix(" note a{b:c;} a{b:c;}") && afterBlock[1].hasSuffix("*/ .y{")
+    && afterBlock[2] == "  c:d;"
+expect("reflow copies a long line inside a block comment as it is, and breaks what follows", blockOK,
+       brief(afterBlock.prefix(4).map { String($0.prefix(40)) }.joined(separator: "|")))
+let notAComment = "// note { with ; and } inside"
+let urlWithSlashes = ".x{background:url(//cdn/a.png);color:red}"
+let withSlashes = String(repeating: rule, count: 250) + urlWithSlashes + notAComment + "\n.after{color:blue}\n"
+let scssFlow = CSSReflow.reflow(withSlashes, limit: 5000, maxLines: 5000, lineComments: true).text
+expect("reflow keeps a // comment whole where the dialect has them", scssFlow.contains(notAComment + "\n"), brief(scssFlow))
+expect("reflow does not take // in an unquoted url for a comment",
+       scssFlow.contains("background:url(//cdn/a.png);\n") && scssFlow.contains("color:red\n"), brief(scssFlow))
+let cssFlow = CSSReflow.reflow(withSlashes, limit: 5000, maxLines: 5000, lineComments: false).text
+expect("reflow gives // no meaning in plain CSS", cssFlow.contains("// note {\n"), brief(cssFlow))
+let lessInterp = CSSReflow.reflow(String(repeating: ".a-@{b}{color:red;margin:0 auto}", count: 200), limit: 5000,
+                                  maxLines: 5000, lineComments: true).text
+expect("reflow keeps a Less @{...} whole", lessInterp.contains(".a-@{b}{\n") && !lessInterp.contains(".a-@{\n"), brief(lessInterp))
+let indented = CSSReflow.reflow("    " + String(repeating: rule, count: 120), limit: 5000, maxLines: 5000, lineComments: false).text
+    .components(separatedBy: "\n")
+expect("reflow keeps the indent the long line already had",
+       indented.first == "    .x{" && indented.dropFirst().first == "      color:red;" && indented.contains("    }"),
+       brief(indented.prefix(3).joined(separator: "|")))
+
+let fenced = render(.markdown, fixture("css.md", "```css\na:hover { color: red; } // c\n```\n\n```sass\n.a\n  b: c\n```\n"))
+expectRendered("CSS and Sass blocks in Markdown", fenced, contains: ["a:hover { color: red; } // c", "b: c"])
+
 }
 
 // MARK: - damaged copies of the samples

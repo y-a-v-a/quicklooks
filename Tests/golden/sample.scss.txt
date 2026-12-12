@@ -1,0 +1,319 @@
+[punct] sample.scss
+[dim]   •  34 lines  •  887 bytes\n\n 1  
+[literal] @use
+[plain]  
+[string] "sass:math"
+[punct] ;\n
+[dim]  2  
+[comment] // Variables, a map and interpolation
+[punct] \n
+[dim]  3  
+[literal] $size
+[punct] :
+[plain]  
+[number] 12px
+[punct] ;\n
+[dim]  4  
+[literal] $colors
+[punct] :
+[plain]  
+[punct] (
+[key] primary
+[punct] :
+[plain]  
+[number] #ff6600
+[punct] ,
+[plain]  
+[key] accent
+[punct] :
+[plain]  
+[number] #0066ff
+[punct] );\n
+[dim]  5  
+[literal] $prefix
+[punct] :
+[plain]  
+[string] "app"
+[plain]  
+[literal] !default
+[punct] ;\n
+[dim]  6  
+[punct] \n
+[dim]  7  
+[literal] @mixin
+[plain]  
+[key] button
+[punct] (
+[literal] $bg
+[punct] ,
+[plain]  
+[literal] $radius
+[punct] :
+[plain]  
+[number] 4px
+[punct] )
+[plain]  
+[punct] {\n
+[dim]  8  
+[plain]   
+[key] background
+[punct] :
+[plain]  
+[literal] $bg
+[punct] ;\n
+[dim]  9  
+[plain]   
+[key] border-radius
+[punct] :
+[plain]  
+[literal] $radius
+[punct] ;\n
+[dim] 10  
+[plain]   
+[punct] &
+[tag] :hover
+[plain]  
+[punct] {
+[plain]  
+[key] background
+[punct] :
+[plain]  
+[key] darken
+[punct] (
+[literal] $bg
+[punct] ,
+[plain]  
+[number] 10%
+[punct] );
+[plain]  
+[punct] }\n
+[dim] 11  
+[punct] }\n
+[dim] 12  
+[punct] \n
+[dim] 13  
+[tag] %placeholder
+[plain]  
+[punct] {
+[plain]  
+[key] margin
+[punct] :
+[plain]  
+[number] 0
+[punct] ;
+[plain]  
+[punct] }\n
+[dim] 14  
+[punct] \n
+[dim] 15  
+[tag] .
+[literal] #{$prefix}
+[tag] -card
+[plain]  
+[punct] {\n
+[dim] 16  
+[plain]   
+[literal] @extend
+[plain]  %placeholder
+[punct] ;\n
+[dim] 17  
+[plain]   
+[literal] @include
+[plain]  
+[key] button
+[punct] (
+[key] map-get
+[punct] (
+[literal] $colors
+[punct] ,
+[plain]  primary
+[punct] ));\n
+[dim] 18  
+[plain]   
+[key] font
+[punct] :
+[plain]  
+[literal] #{$size}
+[plain] /
+[number] 1.5
+[plain]  serif
+[punct] ;
+[plain]  
+[comment] // line comment, not a url: http://example.com
+[punct] \n
+[dim] 19  
+[plain]   
+[literal] #{$prop}
+[key] -top
+[punct] :
+[plain]  
+[number] 1px
+[punct] ;\n
+[dim] 20  
+[plain]   
+[punct] &
+[tag] __icon
+[plain]  
+[punct] {
+[plain]  
+[key] width
+[punct] :
+[plain]  math.
+[key] div
+[punct] (
+[literal] $size
+[punct] ,
+[plain]  
+[number] 2
+[punct] );
+[plain]  
+[punct] }\n
+[dim] 21  
+[plain]   
+[punct] &
+[tag] :not(.active)
+[plain]  
+[tag] .title
+[plain]  
+[punct] {
+[plain]  
+[key] color
+[punct] :
+[plain]  red
+[punct] ;
+[plain]  
+[punct] }\n
+[dim] 22  
+[plain]   
+[literal] @media
+[plain]  
+[punct] (
+[key] min-width
+[punct] :
+[plain]  
+[number] 600px
+[punct] )
+[plain]  
+[punct] {
+[plain]  
+[key] padding
+[punct] :
+[plain]  
+[literal] $size
+[plain]  * 
+[number] 2
+[punct] ;
+[plain]  
+[punct] }\n
+[dim] 23  
+[plain]   
+[literal] @include
+[plain]  
+[key] breakpoint
+[punct] (
+[plain] md
+[punct] )
+[plain]  
+[punct] {
+[plain]  
+[key] display
+[punct] :
+[plain]  none
+[punct] ;
+[plain]  
+[punct] }\n
+[dim] 24  
+[plain]   
+[key] font
+[punct] :
+[plain]  
+[punct] {\n
+[dim] 25  
+[plain]     
+[key] family
+[punct] :
+[plain]  
+[literal] $font
+[punct] ;\n
+[dim] 26  
+[plain]     
+[key] size
+[punct] :
+[plain]  
+[number] 14px
+[punct] ;\n
+[dim] 27  
+[plain]   
+[punct] }\n
+[dim] 28  
+[plain]   
+[literal] @if
+[plain]  
+[literal] $size
+[plain]  > 
+[number] 10px
+[plain]  
+[punct] {
+[plain]  
+[key] margin
+[punct] :
+[plain]  
+[number] 0
+[plain]  
+[punct] }
+[plain]  
+[literal] @else
+[plain]  
+[punct] {
+[plain]  
+[key] margin
+[punct] :
+[plain]  
+[number] 1px
+[plain]  
+[punct] }\n
+[dim] 29  
+[punct] }\n
+[dim] 30  
+[punct] \n
+[dim] 31  
+[tag] .a
+[plain]  
+[punct] {
+[plain]  
+[key] background
+[punct] :
+[plain]  
+[key] url
+[punct] (
+[string] //cdn.example.com/x.png
+[punct] );
+[plain]  
+[punct] }\n
+[dim] 32  
+[literal] @each
+[plain]  
+[literal] $name
+[punct] ,
+[plain]  
+[literal] $color
+[plain]  in 
+[literal] $colors
+[plain]  
+[punct] {\n
+[dim] 33  
+[plain]   
+[tag] .text-
+[literal] #{$name}
+[plain]  
+[punct] {
+[plain]  
+[key] color
+[punct] :
+[plain]  
+[literal] $color
+[punct] ;
+[plain]  
+[punct] }\n
+[dim] 34  
+[punct] }\n
