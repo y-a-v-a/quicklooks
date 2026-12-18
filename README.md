@@ -195,6 +195,7 @@ to `~/.config/quicklooks/`. Nothing declares
 | `Sources/Core/PreviewStyle.swift` | shared palette and the `t()` append helper |
 | `Sources/Core/TextPreviewController.swift` | scrolling monospace view, base class |
 | `Sources/Core/TextSource.swift` | reads and decodes a text file once, for every line-based format |
+| `Sources/Core/FirstScreen.swift` | asks a renderer for only the first screen, so the panel opens sooner |
 | `Sources/Core/ByteReader.swift` | bounds-checked binary reads, and the report header |
 | `Sources/Formats/<Format>/` | one folder per format: its renderer and its controller |
 | `Sources/Formats/*/*Renderer.swift` | file bytes to attributed string |
@@ -204,8 +205,9 @@ to `~/.config/quicklooks/`. Nothing declares
 | `Sources/Formats/Dotfile/` | text sniffing, and filename → renderer |
 | `Sources/Formats/Folder/` | the folder list, built from views instead of text |
 | `Tests/` | the test runner, and the recorded output of every sample |
+| `Bench/` | times each preview, the samples and a large file of each kind |
 
-Every extension is compiled with the five `Core/` files; the rest it lists
+Every extension is compiled with the six `Core/` files; the rest it lists
 itself in the `EXTENSIONS` array, by path relative to `Sources/`. Formats
 reuse each other's renderers, the dotfile previewer most of all, so a folder
 groups code by format, not by extension. Adding a format takes a folder with a
@@ -221,6 +223,19 @@ Caps are the `render` defaults. Each renderer comments the cases that look like
 markup but are not. Rendering runs off the main thread, so a slow file does not
 freeze the preview panel.
 
+Quick Look shows its spinner until a previewer says it is ready, so a large
+file is rendered twice. First only the first screen, its first 150 lines, is
+coloured, and the panel opens with that. Then the whole file is rendered on the
+same thread and put in its place. The first screen is the start of the whole
+preview, header included: line counts, `truncated` and a log's error count
+describe the whole file from the start, so nothing on screen moves when the
+rest arrives. Line-based text, JSON, JSONL, logs and XML work this way;
+Markdown is parsed, so its first screen is the start of the file parsed on its
+own, and a link defined further down shows as a link only once the rest is
+there. Archives, databases, class files and fonts are rendered once, and so
+is ImpEx: it pads cells and leaves out blank rows, so the first screen could
+not tell whether a line further down will be cut.
+
 **Text** is read the same way for every line-based format, by
 `TextSource.swift`: at most 4 MB and 5,000 lines. A byte order mark is
 honored and dropped, UTF-16 included. A file that is not UTF-8 is read as
@@ -235,7 +250,8 @@ unordered dictionary and pushes numbers through `NSNumber`, turning `1.0` into
 `1`. `JSONValue.swift` keeps both order and source text, and one `sortKeys`
 flag decides the rest: JSONL sorts so records diff by eye; `.json` keeps its
 author's order. Malformed documents report line and column, and still show it.
-Numbers follow the JSON grammar, so `01`, `.5` and `1.` are reported too.
+Numbers follow the JSON grammar, so `01`, `.5` and `1.` are reported too, as is
+a `\u` escape without four ASCII hex digits.
 JSONC, like `tsconfig.json`, is shown as written, comments kept.
 
 **YAML** and **INI/TOML** highlight rather than parse, so half-written files
@@ -397,6 +413,52 @@ the workflows set it, because a shared runner is slower than a Mac on a desk.
   and the font size is held to its range.
 - **Declared extensions.** Every extension `DotfileRenderer.swift` highlights
   must be in `CONFIG_EXTS` or `SOURCE_EXTS` in `build-quicklooks.sh`.
+- **First screen.** Every sample, and files built for the cases at the cut, is
+  rendered with a first screen of three lines: the result must be the start
+  of the whole preview, colours included, or the whole preview when it fits.
+
+## Speed
+
+```sh
+Bench/run.sh                     # the samples and a large file of each kind
+Bench/run.sh --runs 9 some.yaml  # any file, median of 9
+```
+
+The benchmark drives the real `TextPreviewController` in a window the size of
+the panel and prints, in milliseconds: `render`, one full render; `ready`,
+until `preparePreviewOfFile` returns, which is when Quick Look swaps its
+spinner for the preview; `drawn`, until the panel is drawn; and `complete`,
+until the view holds all of the file. The large files are written to
+`build/bench-inputs`, the same on every run.
+
+Measured on an M2 Pro with macOS 26.7.3, against 0.1.1, median of 9:
+
+| File | Size | Ready before | Ready now | Drawn before | Drawn now |
+| --- | --- | --- | --- | --- | --- |
+| `large.json` | 912 KB | 525 ms | 10.7 ms | 535 ms | 18.2 ms |
+| `large.md` | 103 KB | 328 ms | 11.7 ms | 328 ms | 11.7 ms |
+| `large.xml` | 243 KB | 247 ms | 4.2 ms | 265 ms | 19.4 ms |
+| `large.ini` | 182 KB | 204 ms | 4.5 ms | 220 ms | 16.9 ms |
+| `large.log` | 1.7 MB | 145 ms | 12.7 ms | 157 ms | 23.0 ms |
+| `large.yaml` | 281 KB | 131 ms | 3.1 ms | 143 ms | 13.8 ms |
+| `minified.js` | 1.6 MB | 75 ms | 6.7 ms | 86 ms | 14.8 ms |
+| `large.js` | 267 KB | 66 ms | 2.8 ms | 80 ms | 14.1 ms |
+| `large.py` | 232 KB | 60 ms | 2.2 ms | 73 ms | 12.7 ms |
+| `minified.xml` | 40 KB | 58 ms | 2.7 ms | 69 ms | 13.6 ms |
+| `large.jsonl` | 404 KB | 27 ms | 1.0 ms | 34 ms | 7.4 ms |
+
+`minified.xml` is one of the samples; the others are the large files. Ready
+is 11 to 59 times sooner. Drawn includes AppKit drawing a screen of text, up
+to 12 ms that every preview pays, which is also why a sample of a few
+kilobytes looks no faster: it was ready in about a millisecond already, and is
+now ready in half that. The whole file is in the view sooner too, up to 3 times,
+except for large Markdown, which is parsed twice and takes 4% longer.
+
+Most of the gain is the first screen. The rest makes every render faster: a
+coloured run is appended without building an attribute dictionary for it,
+the JSON parser reads UTF-8 bytes instead of Characters, the log levels are
+one pattern instead of four, and lines are split, and minified code converted,
+straight from the bytes.
 
 The view controllers and the plists are not covered. Check those by installing
 and pressing space on the samples.

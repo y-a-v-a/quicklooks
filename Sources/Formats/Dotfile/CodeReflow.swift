@@ -37,7 +37,7 @@ enum CodeReflow {
     private static let maxIndentDepth = 40
 
     static func reflow(_ text: String, maxLines: Int) -> (text: String, stoppedEarly: Bool) {
-        var lexer = Lexer(Array(text.unicodeScalars))
+        var lexer = Lexer(TextSource.scalars(of: text))
         let c = lexer.c
         // An array, not a String.UnicodeScalarView: appending a slice to
         // that copies all of it, which made long lines quadratic.
@@ -117,9 +117,7 @@ enum CodeReflow {
             i = end
         }
         let stoppedEarly = c[i...].contains { !$0.properties.isWhitespace }
-        var result = ""
-        result.unicodeScalars.append(contentsOf: out)
-        return (result, stoppedEarly)
+        return (TextSource.string(of: out), stoppedEarly)
     }
 
     // MARK: tokens
@@ -141,13 +139,18 @@ enum CodeReflow {
         s.isASCII ? s == " " || s == "\t" || s == "\u{0B}" || s == "\u{0C}" : s.properties.isWhitespace || s == "\u{FEFF}"
     }
 
+    /// Of ASCII, only the letters are alphabetic and only the digits numeric.
+    private static func isASCIILetter(_ s: Unicode.Scalar) -> Bool {
+        s.value | 0x20 >= 0x61 && s.value | 0x20 <= 0x7A
+    }
+
     private static func isWordStart(_ s: Unicode.Scalar) -> Bool {
-        s.isASCII ? s.properties.isAlphabetic || s == "_" || s == "$" || s == "\\" || s == "#"
+        s.isASCII ? isASCIILetter(s) || s == "_" || s == "$" || s == "\\" || s == "#"
                   : s.properties.isIDStart
     }
 
     private static func isWordPart(_ s: Unicode.Scalar) -> Bool {
-        s.isASCII ? s.properties.isAlphabetic || s.properties.numericType != nil || s == "_" || s == "$"
+        s.isASCII ? isASCIILetter(s) || (s.value >= 0x30 && s.value <= 0x39) || s == "_" || s == "$"
                   : s.properties.isIDContinue || s == "\u{200C}" || s == "\u{200D}"
     }
 
@@ -253,7 +256,7 @@ enum CodeReflow {
                     if s.afterDot {
                         regex = false
                     } else {
-                        if end - i <= 10, "a"..."z" ~= ch { word = String(String.UnicodeScalarView(c[i..<end])) }
+                        if end - i <= 10, "a"..."z" ~= ch { word = TextSource.string(of: c[i..<end]) }
                         if word == "await", s.word == "for" {
                             word = "for"                    // `for await (…)` is a header like `for (…)`
                         } else if word == "await" || word == "yield" || word == "of" && s.parens.last == true {

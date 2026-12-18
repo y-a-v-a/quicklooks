@@ -15,6 +15,23 @@ enum JSONValue {
     case number(String)     // raw source text
     case bool(Bool)
     case null
+
+    /// Whether the document has more than `limit` values, counting itself:
+    /// whether a JSONWriter with that `maxNodes` would cut it short.
+    func hasMoreNodes(than limit: Int) -> Bool {
+        var budget = limit
+        return !fits(&budget)
+    }
+
+    private func fits(_ budget: inout Int) -> Bool {
+        budget -= 1
+        guard budget >= 0 else { return false }
+        switch self {
+        case .object(let members): return members.allSatisfy { $0.value.fits(&budget) }
+        case .array(let elements): return elements.allSatisfy { $0.fits(&budget) }
+        default: return true
+        }
+    }
 }
 
 struct JSONParser {
@@ -22,6 +39,8 @@ struct JSONParser {
     enum Failure: Error {
         case syntax(index: Int, message: String)
 
+        /// A UTF-8 offset into the text; `position(of:in:)` turns it into a
+        /// line and column.
         var index: Int {
             switch self { case .syntax(let i, _): return i }
         }
@@ -30,13 +49,17 @@ struct JSONParser {
         }
     }
 
-    private let c: [Character]
+    // UTF-8 bytes, not Characters: every byte JSON gives meaning to is ASCII,
+    // and grapheme breaking a megabyte document took most of a preview.
+    private let c: [UInt8]
+    private let text: String
     private var i = 0
     private let maxDepth: Int
     private let lenient: Bool
 
     private init(_ text: String, maxDepth: Int, lenient: Bool) {
-        self.c = Array(text)
+        self.c = Array(text.utf8)
+        self.text = text
         self.maxDepth = maxDepth
         self.lenient = lenient
     }
@@ -59,11 +82,12 @@ struct JSONParser {
         return value
     }
 
-    /// 1-based line and column for an index, for error messages.
+    /// 1-based line and column for a failure's index, for error messages.
     static func position(of index: Int, in text: String) -> (line: Int, column: Int) {
+        let utf8 = text.utf8
+        let end = utf8.index(utf8.startIndex, offsetBy: min(max(index, 0), utf8.count))
         var line = 1, column = 1
-        for (n, ch) in text.enumerated() {
-            if n >= index { break }
+        for ch in text[..<end] {
             if ch.isNewline { line += 1; column = 1 } else { column += 1 }
         }
         return (line, column)
@@ -71,18 +95,38 @@ struct JSONParser {
 
     // MARK: - scanning
 
+    private static let quote = UInt8(ascii: "\""), backslash = UInt8(ascii: "\\"), slash = UInt8(ascii: "/")
+    private static let star = UInt8(ascii: "*"), comma = UInt8(ascii: ","), colon = UInt8(ascii: ":")
+    private static let openBrace = UInt8(ascii: "{"), closeBrace = UInt8(ascii: "}")
+    private static let openBracket = UInt8(ascii: "["), closeBracket = UInt8(ascii: "]")
+
+    private func at(_ k: Int, _ byte: UInt8) -> Bool { k < c.count && c[k] == byte }
+
+    /// The length of the line end at `k`, or 0: the bytes of what
+    /// `Character.isNewline` accepts, U+000A to U+000D, U+0085, U+2028 and
+    /// U+2029. Each of those is a grapheme of its own, so no combining mark
+    /// can hide one.
+    private func newline(at k: Int) -> Int {
+        guard k < c.count else { return 0 }
+        let b = c[k]
+        if b >= 0x0A && b <= 0x0D { return 1 }
+        if b == 0xC2, at(k + 1, 0x85) { return 2 }
+        if b == 0xE2, at(k + 1, 0x80), k + 2 < c.count, c[k + 2] == 0xA8 || c[k + 2] == 0xA9 { return 3 }
+        return 0
+    }
+
     /// Comments count as whitespace in lenient mode. An unterminated `/*`
     /// runs to the end, where the caller then reports what is missing.
     private mutating func skipWhitespace() {
         while i < c.count {
-            // "\r\n" is a single Character, equal to neither "\r" nor "\n".
-            if c[i] == " " || c[i] == "\t" || c[i] == "\n" || c[i] == "\r" || c[i] == "\r\n" { i += 1; continue }
-            guard lenient, c[i] == "/", i + 1 < c.count else { return }
-            if c[i + 1] == "/" {
-                while i < c.count, !c[i].isNewline { i += 1 }
-            } else if c[i + 1] == "*" {
+            let b = c[i]
+            if b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D { i += 1; continue }
+            guard lenient, b == Self.slash, i + 1 < c.count else { return }
+            if c[i + 1] == Self.slash {
+                while i < c.count, newline(at: i) == 0 { i += 1 }
+            } else if c[i + 1] == Self.star {
                 i += 2
-                while i < c.count, !(c[i] == "*" && i + 1 < c.count && c[i + 1] == "/") { i += 1 }
+                while i < c.count, !(c[i] == Self.star && at(i + 1, Self.slash)) { i += 1 }
                 i = min(i + 2, c.count)
             } else {
                 return
@@ -97,12 +141,12 @@ struct JSONParser {
         guard i < c.count else { throw Failure.syntax(index: i, message: "unexpected end of input") }
 
         switch c[i] {
-        case "{": return try parseObject(depth: depth)
-        case "[": return try parseArray(depth: depth)
-        case "\"": return .string(try parseString())
-        case "t": try expect("true"); return .bool(true)
-        case "f": try expect("false"); return .bool(false)
-        case "n": try expect("null"); return .null
+        case Self.openBrace: return try parseObject(depth: depth)
+        case Self.openBracket: return try parseArray(depth: depth)
+        case Self.quote: return .string(try parseString())
+        case UInt8(ascii: "t"): try expect("true"); return .bool(true)
+        case UInt8(ascii: "f"): try expect("false"); return .bool(false)
+        case UInt8(ascii: "n"): try expect("null"); return .null
         default: return .number(try parseNumber())
         }
     }
@@ -111,16 +155,16 @@ struct JSONParser {
         i += 1                                          // {
         var members: [(key: String, value: JSONValue)] = []
         skipWhitespace()
-        if i < c.count, c[i] == "}" { i += 1; return .object(members) }
+        if at(i, Self.closeBrace) { i += 1; return .object(members) }
 
         while true {
             skipWhitespace()
-            guard i < c.count, c[i] == "\"" else {
+            guard at(i, Self.quote) else {
                 throw Failure.syntax(index: i, message: "expected a quoted key")
             }
             let key = try parseString()
             skipWhitespace()
-            guard i < c.count, c[i] == ":" else {
+            guard at(i, Self.colon) else {
                 throw Failure.syntax(index: i, message: "expected ':' after key")
             }
             i += 1
@@ -129,13 +173,13 @@ struct JSONParser {
             skipWhitespace()
 
             guard i < c.count else { throw Failure.syntax(index: i, message: "unclosed object") }
-            if c[i] == "," {
+            if c[i] == Self.comma {
                 i += 1
                 skipWhitespace()
-                if lenient, i < c.count, c[i] == "}" { i += 1; return .object(members) }
+                if lenient, at(i, Self.closeBrace) { i += 1; return .object(members) }
                 continue
             }
-            if c[i] == "}" { i += 1; return .object(members) }
+            if c[i] == Self.closeBrace { i += 1; return .object(members) }
             throw Failure.syntax(index: i, message: "expected ',' or '}'")
         }
     }
@@ -144,7 +188,7 @@ struct JSONParser {
         i += 1                                          // [
         var elements: [JSONValue] = []
         skipWhitespace()
-        if i < c.count, c[i] == "]" { i += 1; return .array(elements) }
+        if at(i, Self.closeBracket) { i += 1; return .array(elements) }
 
         while true {
             skipWhitespace()
@@ -152,15 +196,21 @@ struct JSONParser {
             skipWhitespace()
 
             guard i < c.count else { throw Failure.syntax(index: i, message: "unclosed array") }
-            if c[i] == "," {
+            if c[i] == Self.comma {
                 i += 1
                 skipWhitespace()
-                if lenient, i < c.count, c[i] == "]" { i += 1; return .array(elements) }
+                if lenient, at(i, Self.closeBracket) { i += 1; return .array(elements) }
                 continue
             }
-            if c[i] == "]" { i += 1; return .array(elements) }
+            if c[i] == Self.closeBracket { i += 1; return .array(elements) }
             throw Failure.syntax(index: i, message: "expected ',' or ']'")
         }
+    }
+
+    private static let escapes = Set("\"\\/bfnrtu".utf8)
+
+    private static func isHexDigit(_ b: UInt8) -> Bool {
+        (b >= 0x30 && b <= 0x39) || (b | 0x20 >= 0x61 && b | 0x20 <= 0x66)
     }
 
     /// Returns the raw source text including its quotes, so the preview shows
@@ -169,15 +219,14 @@ struct JSONParser {
         let start = i
         i += 1                                          // opening quote
         while i < c.count {
-            let ch = c[i]
-            if ch == "\\" {
+            let b = c[i]
+            if b == Self.backslash {
                 guard i + 1 < c.count else { break }
-                let esc = c[i + 1]
-                guard "\"\\/bfnrtu".contains(esc) else {
-                    throw Failure.syntax(index: i, message: "invalid escape '\\\(esc)'")
+                guard Self.escapes.contains(c[i + 1]) else {
+                    throw Failure.syntax(index: i, message: "invalid escape '\\\(character(at: i + 1))'")
                 }
-                if esc == "u" {
-                    guard i + 5 < c.count, c[(i + 2)...(i + 5)].allSatisfy(\.isHexDigit) else {
+                if c[i + 1] == UInt8(ascii: "u") {
+                    guard i + 5 < c.count, c[(i + 2)...(i + 5)].allSatisfy(Self.isHexDigit) else {
                         throw Failure.syntax(index: i, message: "invalid \\u escape")
                     }
                     i += 6
@@ -186,47 +235,51 @@ struct JSONParser {
                 }
                 continue
             }
-            if ch == "\"" {
+            if b == Self.quote {
                 i += 1
-                return String(c[start..<i])
+                return String(decoding: c[start..<i], as: UTF8.self)
             }
-            if ch.isNewline { throw Failure.syntax(index: i, message: "unterminated string") }
+            if newline(at: i) > 0 { throw Failure.syntax(index: i, message: "unterminated string") }
             i += 1
         }
         throw Failure.syntax(index: start, message: "unterminated string")
+    }
+
+    /// The whole character that starts at byte `k`, for a message.
+    private func character(at k: Int) -> Character {
+        let utf8 = text.utf8
+        return text[utf8.index(utf8.startIndex, offsetBy: k)...].first ?? "?"
     }
 
     /// The JSON grammar and nothing looser: `01`, `.5`, `1.` and `+1` are
     /// what other parsers reject, so the preview must not call them valid.
     private mutating func parseNumber() throws -> String {
         let start = i
-        func isDigit(_ k: Int) -> Bool {
-            guard k < c.count, let ascii = c[k].asciiValue else { return false }
-            return ascii >= 0x30 && ascii <= 0x39
-        }
+        func isDigit(_ k: Int) -> Bool { k < c.count && c[k] >= 0x30 && c[k] <= 0x39 }
         func skipDigits() { while isDigit(i) { i += 1 } }
 
-        if i < c.count, c[i] == "-" { i += 1 }
+        if at(i, UInt8(ascii: "-")) { i += 1 }
         guard isDigit(i) else { throw Failure.syntax(index: start, message: "not a JSON value") }
-        if c[i] == "0" { i += 1 } else { skipDigits() }
+        if c[i] == UInt8(ascii: "0") { i += 1 } else { skipDigits() }
         if isDigit(i) { throw Failure.syntax(index: start, message: "a number cannot start with 0") }
-        if i < c.count, c[i] == "." {
+        if at(i, UInt8(ascii: ".")) {
             i += 1
             guard isDigit(i) else { throw Failure.syntax(index: i, message: "expected a digit after .") }
             skipDigits()
         }
-        if i < c.count, c[i] == "e" || c[i] == "E" {
+        if at(i, UInt8(ascii: "e")) || at(i, UInt8(ascii: "E")) {
             i += 1
-            if i < c.count, c[i] == "+" || c[i] == "-" { i += 1 }
+            if at(i, UInt8(ascii: "+")) || at(i, UInt8(ascii: "-")) { i += 1 }
             guard isDigit(i) else { throw Failure.syntax(index: i, message: "expected a digit in the exponent") }
             skipDigits()
         }
-        return String(c[start..<i])
+        return String(decoding: c[start..<i], as: UTF8.self)
     }
 
-    private mutating func expect(_ word: String) throws {
-        let end = i + word.count
-        guard end <= c.count, String(c[i..<end]) == word else {
+    private mutating func expect(_ word: StaticString) throws {
+        let bytes = UnsafeBufferPointer(start: word.utf8Start, count: word.utf8CodeUnitCount)
+        let end = i + bytes.count
+        guard end <= c.count, c[i..<end].elementsEqual(bytes) else {
             throw Failure.syntax(index: i, message: "not a JSON value")
         }
         i = end
@@ -241,14 +294,25 @@ struct JSONWriter {
     let maxNodes: Int
     private(set) var truncated = false
     private var nodes = 0
+    /// Line ends still to write before stopping, for a first screen. Nil
+    /// writes everything.
+    var lineBudget: Int?
+    /// The line budget ran out: the text stops after a line end, wherever
+    /// that is in the document.
+    var stopped: Bool { lineBudget.map { $0 <= 0 } ?? false }
 
     init(sortKeys: Bool, maxNodes: Int = 50_000) {
         self.sortKeys = sortKeys
         self.maxNodes = maxNodes
     }
 
+    private mutating func endLine(_ s: String, into out: NSMutableAttributedString) {
+        out.t(s, PreviewStyle.punct)
+        if let budget = lineBudget { lineBudget = budget - 1 }
+    }
+
     mutating func write(_ value: JSONValue, into out: NSMutableAttributedString, depth: Int = 0) {
-        guard !truncated else { return }
+        guard !truncated, !stopped else { return }
         nodes += 1
         if nodes > maxNodes { truncated = true; out.t("\u{2026}", PreviewStyle.dim); return }
 
@@ -258,27 +322,33 @@ struct JSONWriter {
         switch value {
         case .object(let members):
             guard !members.isEmpty else { out.t("{}", PreviewStyle.punct); return }
-            out.t("{\n", PreviewStyle.punct)
+            endLine("{\n", into: out)
             let ordered = sortKeys ? members.sorted { $0.key < $1.key } : members
             for (n, member) in ordered.enumerated() {
+                if stopped { return }
                 out.t(pad, PreviewStyle.punct)
                 out.t(member.key, PreviewStyle.key)
                 out.t(": ", PreviewStyle.punct)
                 write(member.value, into: out, depth: depth + 1)
-                out.t(n == ordered.count - 1 ? "\n" : ",\n", PreviewStyle.punct)
+                if stopped { return }
+                endLine(n == ordered.count - 1 ? "\n" : ",\n", into: out)
                 if truncated { break }
             }
+            if stopped { return }
             out.t(close + "}", PreviewStyle.punct)
 
         case .array(let elements):
             guard !elements.isEmpty else { out.t("[]", PreviewStyle.punct); return }
-            out.t("[\n", PreviewStyle.punct)
+            endLine("[\n", into: out)
             for (n, element) in elements.enumerated() {
+                if stopped { return }
                 out.t(pad, PreviewStyle.punct)
                 write(element, into: out, depth: depth + 1)
-                out.t(n == elements.count - 1 ? "\n" : ",\n", PreviewStyle.punct)
+                if stopped { return }
+                endLine(n == elements.count - 1 ? "\n" : ",\n", into: out)
                 if truncated { break }
             }
+            if stopped { return }
             out.t(close + "]", PreviewStyle.punct)
 
         case .string(let raw):  out.t(raw, PreviewStyle.string)

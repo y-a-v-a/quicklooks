@@ -26,19 +26,11 @@ struct XMLHighlighter {
                        maxLines: Int) -> TextSource {
         var text = text
         var notes = notes
-        if longestLine(text) > TextSource.maxLineLength {
+        if TextSource.longestLine(text) > TextSource.maxLineLength {
             text = reflow(text, maxLines: maxLines)
             notes.append("minified, line breaks added")
         }
         return TextSource(text: text, totalBytes: totalBytes, truncated: truncated, notes: notes, maxLines: maxLines)
-    }
-
-    private static func longestLine(_ text: String) -> Int {
-        var longest = 0, current = 0
-        for s in text.unicodeScalars {
-            if s == "\n" { longest = max(longest, current); current = 0 } else { current += 1 }
-        }
-        return max(longest, current)
     }
 
     /// Breaks a minified document between adjacent tags, indented by depth.
@@ -46,7 +38,7 @@ struct XMLHighlighter {
     /// comments, CDATA and quoted attribute values are copied untouched.
     /// Stops one line past `maxLines`, so the caller marks it truncated.
     static func reflow(_ text: String, maxLines: Int) -> String {
-        let c = Array(text.unicodeScalars)
+        let c = TextSource.scalars(of: text)
         var out: [Unicode.Scalar] = []
         out.reserveCapacity(c.count + c.count / 8)
         var lines = 1
@@ -112,23 +104,29 @@ struct XMLHighlighter {
             }
             lastSignificant = ">"
         }
-        return String(String.UnicodeScalarView(out))
+        return TextSource.string(of: out)
     }
 
     /// Header, gutter and highlighted body.
+    /// On the first screen only its lines are highlighted, and the text stops
+    /// at the end of the last of them, where a tag or comment may still be
+    /// open: the full text goes on from there.
     func document(_ url: URL, _ source: TextSource) -> NSAttributedString {
         var out = Emitter(lineCount: source.lines.count)
+        let shown = FirstScreen.lines(of: source.lines.count)
         if source.lines.isEmpty {
             out.body.setAttributedString(NSAttributedString())
         } else {
-            highlight(Array(source.lines.joined(separator: "\n").unicodeScalars), into: &out)
+            highlight(TextSource.scalars(of: source.lines.prefix(shown).joined(separator: "\n")), into: &out)
             out.endLine()
-            out.body.t("\n", PreviewStyle.punct)
+            if shown == source.lines.count { out.body.t("\n", PreviewStyle.punct) }
         }
 
-        let header = source.header(url, cutLines: out.cutLines)
+        let cutLines = out.cutLines
+            || source.lines[shown...].contains { $0.utf16.count > TextSource.maxLineLength }
+        let header = source.header(url, cutLines: cutLines)
         header.append(out.body)
-        source.writeFooter(into: header)
+        if shown == source.lines.count { source.writeFooter(into: header) }
         return header
     }
 
@@ -162,7 +160,7 @@ struct XMLHighlighter {
                     lineStart = body.length
                 }
                 first = false
-                if !piece.isEmpty { body.t(String(String.UnicodeScalarView(piece)), color, font) }
+                if !piece.isEmpty { body.t(TextSource.string(of: piece), color, font) }
             }
         }
     }
@@ -249,11 +247,14 @@ struct XMLHighlighter {
         out.emit(c[start..<i], PreviewStyle.punct)
 
         let isNameChar = { (s: Unicode.Scalar) in
-            s.properties.isAlphabetic || s.properties.numericType != nil || "-_.:".unicodeScalars.contains(s)
+            // Of ASCII, only the letters are alphabetic and only the digits numeric.
+            s.isASCII ? (s.value | 0x20 >= 0x61 && s.value | 0x20 <= 0x7A) || (s.value >= 0x30 && s.value <= 0x39)
+                    || s == "-" || s == "_" || s == "." || s == ":"
+                : s.properties.isAlphabetic || s.properties.numericType != nil
         }
         let nameStart = i
         while i < c.count, isNameChar(c[i]) { i += 1 }
-        let name = String(String.UnicodeScalarView(c[nameStart..<i]))
+        let name = TextSource.string(of: c[nameStart..<i])
         let (color, font) = instruction ? (PreviewStyle.tag, PreviewStyle.mono) : nameStyle(name)
         out.emit(c[nameStart..<i], color, font)
 

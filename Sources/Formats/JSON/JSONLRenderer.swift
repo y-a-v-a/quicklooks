@@ -34,24 +34,41 @@ enum JSONLRenderer {
 
     private static func lines(in data: Data, partial: Bool) -> [Data] {
         let data = data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data
-        var lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
+        // What `split(separator:omittingEmptySubsequences: false)` returns,
+        // found by scanning the bytes: the generic split took most of a
+        // first screen.
+        var lines: [Data] = []
+        var start = data.startIndex
+        data.withUnsafeBytes { bytes in
+            for (k, byte) in bytes.enumerated() where byte == 0x0A {
+                lines.append(data[start..<data.startIndex + k])
+                start = data.startIndex + k + 1
+            }
+        }
+        lines.append(data[start..<data.endIndex])
         if partial, !lines.isEmpty { lines.removeLast() } // trailing fragment
         return lines
     }
 
     private static func render(lines: [Data], url: URL, totalBytes: Int?, partial: Bool,
                                maxRecords: Int, note: String? = nil) -> NSAttributedString {
-        let body = NSMutableAttributedString()
-        var lineNo = 0
-        var records = 0
+        var shown: [(number: Int, line: Data)] = []
         var truncated = partial
+        for (n, line) in lines.enumerated() where !line.isEmpty {
+            if shown.count >= maxRecords { truncated = true; break }
+            shown.append((n + 1, line))
+        }
+        let records = shown.count
 
-        for line in lines {
-            lineNo += 1
-            guard !line.isEmpty else { continue }
-            if records >= maxRecords { truncated = true; break }
-            records += 1
-
+        // A first screen writes records until its lines run out.
+        var budget = FirstScreen.current?.lines
+        var stopped = false
+        let body = NSMutableAttributedString()
+        for (lineNo, line) in shown {
+            if let left = budget, left <= 0 {
+                stopped = true
+                break
+            }
             body.t("\u{2500}\u{2500} \(lineNo) ", PreviewStyle.dim)
             body.t(String(repeating: "\u{2500}", count: 24) + "\n", PreviewStyle.dim)
 
@@ -61,13 +78,21 @@ enum JSONLRenderer {
                 // .json document keeps its own order instead — there the
                 // author's ordering is the thing you recognise.
                 var writer = JSONWriter(sortKeys: true)
+                writer.lineBudget = budget
                 writer.write(value, into: body)
+                if writer.stopped {
+                    stopped = true
+                    break
+                }
+                budget = writer.lineBudget.map { $0 - 3 }
             } else {
                 body.t("invalid JSON: ", PreviewStyle.error)
                 body.t(String(text.prefix(400)), PreviewStyle.dim)
+                budget = budget.map { $0 - 3 }
             }
             body.t("\n\n", PreviewStyle.punct)
         }
+        if stopped { FirstScreen.current?.stop() }
 
         let header = NSMutableAttributedString()
         header.t(url.lastPathComponent, PreviewStyle.punct)
@@ -79,7 +104,7 @@ enum JSONLRenderer {
         header.t(truncated ? "  \u{2022}  truncated\n\n" : "\n\n", PreviewStyle.dim)
 
         header.append(body)
-        if truncated {
+        if truncated, !stopped {
             header.t("\u{2026} remainder not shown\n", PreviewStyle.dim)
         }
         return header

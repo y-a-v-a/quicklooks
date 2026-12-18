@@ -93,7 +93,7 @@ EXTENSIONS=(
   "MarkdownPreviewer:markdown:net.daringfireball.markdown:Formats/Dotfile/PlainTextRenderer.swift Formats/Dotfile/Languages.swift Formats/Dotfile/CodeReflow.swift Formats/Markdown/MarkdownStyle.swift Formats/Markdown/MarkdownCode.swift Formats/Markdown/MarkdownRenderer.swift Formats/Markdown/MarkdownSourceRenderer.swift Formats/Markdown/MarkdownPreviewViewController.swift"
   "FolderPreviewer:folder:public.folder:Formats/Folder/FolderListing.swift Formats/Folder/FolderTable.swift Formats/Folder/FolderPathBar.swift Formats/Folder/FolderPreviewViewController.swift"
 )
-SHARED="Core/PreviewConfig.swift Core/PreviewStyle.swift Core/TextPreviewController.swift Core/TextSource.swift Core/ByteReader.swift"
+SHARED="Core/PreviewConfig.swift Core/PreviewStyle.swift Core/TextPreviewController.swift Core/TextSource.swift Core/ByteReader.swift Core/FirstScreen.swift"
 
 # Extensions nothing on macOS declares, so they resolve to dyn.* and reach no
 # previewer at all — not even a public.data claim. Declared below as two types

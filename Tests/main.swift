@@ -910,6 +910,9 @@ for (name, text) in [("leading zero", "[01]"), ("bare fraction", "[.5]"), ("trai
 expectRendered("JSON numbers that are valid",
                render(.json, fixture("numbers.json", "[0, -0, 10, 1.5e+3, 0.1, 2E-2, -12.50]")),
                contains: ["array, 7 items", "1.5e+3", "-12.50"], lacks: ["invalid"])
+expectRendered("JSON string that starts with a combining mark",
+               render(.json, fixture("combining.json", "[\"\u{0301}a\"]")),
+               contains: ["array, 1 item"], lacks: ["invalid"])
 
 let crlfYAML = render(.yaml, fixture("crlf.yaml", "parent:\r\n  enabled: true\r\n  count: 42\r\n"))
 expectRendered("YAML with CRLF line ends", crlfYAML, lacks: ["\r"])
@@ -1332,6 +1335,77 @@ let htmlCell = String(repeating: "<p>text</p>", count: 600)
 expectRendered("ImpEx with HTML in a long cell",
                render(.impex, fixture("html.impex", "INSERT_UPDATE Product;code[unique=true];description\n;p1;\(htmlCell)\n")),
                contains: ["1 header", "2 lines", "more characters"], lacks: ["line breaks added"])
+
+// MARK: - first screen
+
+print("First screen")
+
+/// The preview opens with a first screen and adds the rest when it is ready.
+/// The first screen must be the start of the whole preview, header included,
+/// so nothing on screen moves when the rest arrives. A renderer that ignores
+/// it renders the same as without.
+func expectFirstScreen(_ name: String, _ kind: Kind, _ url: URL, stops: Bool? = nil) {
+    let screen = FirstScreen(lines: 3)
+    let full = try? kind.render(url)
+    let first = try? FirstScreen.$current.withValue(screen, operation: { try kind.render(url) })
+    guard let full, let first else {
+        return expect("first screen of \(name) fails like the whole", full == nil && first == nil)
+    }
+    if let stops { expect("first screen of \(name) \(stops ? "stops early" : "is the whole")", screen.stopped == stops) }
+    guard screen.stopped else {
+        return expect("first screen of \(name) is the whole preview", first.isEqual(to: full), brief(first.string))
+    }
+    if kind == .markdown {
+        // Parsed, not coloured a line at a time: only the header is sure to stay.
+        let header = { (text: NSAttributedString) -> NSAttributedString in
+            text.attributedSubstring(from: NSRange(location: 0, length: (text.string as NSString).range(of: "\n\n").location))
+        }
+        return expect("first screen of \(name) has the whole preview's header", header(first).isEqual(to: header(full)),
+                      "\(header(first).string) / \(header(full).string)")
+    }
+    let start = NSRange(location: 0, length: min(first.length, full.length))
+    expect("first screen of \(name) is the start of the whole preview",
+           first.length < full.length && full.attributedSubstring(from: start).isEqual(to: first),
+           "first: \(brief(first.string))\n      full: \(brief(full.string))")
+}
+
+for sample in sampleFiles { expectFirstScreen(sample.lastPathComponent, Kind.of(sample), sample) }
+
+let numbered = (1...40).map { "key\($0): value \($0)" }.joined(separator: "\n")
+expectFirstScreen("a long YAML file", .yaml, fixture("long.yaml", numbered + "\n"), stops: true)
+expectFirstScreen("a YAML file with a long line after the first screen", .yaml,
+                  fixture("late-long.yaml", numbered + "\nlong: " + String(repeating: "x", count: 6000) + "\n"), stops: true)
+expectFirstScreen("a C-like file with a block comment open at the cut", .dotfile,
+                  fixture("comment.go", "package main\n/* one\ntwo\nthree\nfour */\nfunc main() {}\n"), stops: true)
+expectFirstScreen("an INI file", .ini, fixture("long.ini", "[s]\n" + numbered.replacingOccurrences(of: ":", with: " =") + "\n"), stops: true)
+expectFirstScreen("an XML file with a comment open at the cut", .xml,
+                  fixture("comment.xml", "<a>\n<!-- one\ntwo\nthree -->\n<b x=\"1\">t</b>\n</a>\n"), stops: true)
+expectFirstScreen("a JSON document", .json,
+                  fixture("long.json", "{" + (1...30).map { "\"k\($0)\": [\($0), true, null]" }.joined(separator: ",") + "}"), stops: true)
+expectFirstScreen("a JSON document over the value cap", .json,
+                  fixture("capped.json", "[" + Array(repeating: "1", count: 50_001).joined(separator: ",") + "]"), stops: true)
+expectFirstScreen("a JSONL file", .jsonl,
+                  fixture("long.jsonl", (1...20).map { "{\"n\": \($0), \"s\": \"x\"}" }.joined(separator: "\n") + "\n"), stops: true)
+expectFirstScreen("a log with levels after the first screen", .log,
+                  fixture("levels.log", (1...40).map { $0 % 3 == 0 ? "ERROR failed \($0)" : "WARN slow \($0)" }
+                    .joined(separator: "\n") + "\n"), stops: true)
+expectFirstScreen("minified JavaScript", .dotfile,
+                  fixture("bundle.min.js", String(repeating: "var a=1;function f(){return a/2};", count: 400)), stops: true)
+expectFirstScreen("a Markdown file with a fence open at the cut", .markdown,
+                  fixture("long.md", "# Title\n\n```\none\n\ntwo\n```\n\n" + (1...20).map { "Paragraph \($0)." }.joined(separator: "\n\n")),
+                  stops: true)
+expectFirstScreen("a short YAML file", .yaml, fixture("short.yaml", "a: 1\nb: 2\n"), stops: false)
+for (name, start) in [("a longer fence around a shorter one", "# Title\n\n````\n```\n\n```\n````\n"),
+                      ("a fence holding a line like an opening fence", "# Title\n\n```\n```js\n\nx\n```\n"),
+                      ("a tilde fence holding backticks", "# Title\n\n~~~\n```\n\n~~~\n"),
+                      ("an indented closing fence", "# Title\n\n```\nx\n\n   ```  \n")] {
+    let cut = FirstScreen.$current.withValue(FirstScreen(lines: 3)) {
+        MarkdownRenderer.firstScreen(of: start + "\nParagraph one.\n\nParagraph two.\n")
+    }
+    expect("first screen of Markdown with \(name) is cut after the fence", cut == start, String(describing: cut))
+}
+expectFirstScreen("an ImpEx file with a blank line too long after the first screen", .impex,
+                  fixture("late-blank.impex", "# one\n# two\n# three\n# four\n" + String(repeating: " ", count: 6000) + "\n# five\n"))
 
 }
 

@@ -37,7 +37,7 @@ struct TextSource {
     }
 
     init(text: String, totalBytes: Int?, truncated: Bool, notes: [String] = [], maxLines: Int) {
-        var lines = text.components(separatedBy: "\n")
+        var lines = TextSource.lines(of: text)
         if lines.last == "" { lines.removeLast() }
         self.truncated = truncated
         if lines.count > maxLines {
@@ -47,6 +47,111 @@ struct TextSource {
         self.lines = lines
         self.totalBytes = totalBytes
         self.notes = notes
+    }
+
+    /// Whether `text` holds `byte`, read straight from its storage.
+    static func contains(_ byte: UInt8, in text: String) -> Bool {
+        var text = text
+        return text.withUTF8 { $0.isEmpty ? false : memchr($0.baseAddress, Int32(byte), $0.count) != nil }
+    }
+
+    /// `text.components(separatedBy: "\n")`, split on the bytes instead:
+    /// a line feed is never part of a longer character, and this takes a
+    /// third of the time.
+    static func lines(of text: String) -> [String] {
+        var text = text
+        return text.withUTF8 { bytes in
+            var lines: [String] = []
+            var start = 0
+            for (k, byte) in bytes.enumerated() where byte == 0x0A {
+                lines.append(String(decoding: UnsafeBufferPointer(rebasing: bytes[start..<k]), as: UTF8.self))
+                start = k + 1
+            }
+            lines.append(String(decoding: UnsafeBufferPointer(rebasing: bytes[start...]), as: UTF8.self))
+            return lines
+        }
+    }
+
+    // Minified text goes through these twice, as Unicode scalars, a megabyte
+    // at a time. The standard library converts one scalar at a time through
+    // generic code, which took half of a reflow.
+
+    static func scalars(of text: String) -> [Unicode.Scalar] {
+        var text = text
+        return text.withUTF8 { bytes in
+            [Unicode.Scalar](unsafeUninitializedCapacity: bytes.count) { scalars, count in
+                var k = 0
+                count = 0
+                while k < bytes.count {
+                    if bytes[k] < 0x80 {
+                        scalars[count] = Unicode.Scalar(bytes[k])
+                        k += 1
+                    } else {
+                        scalars[count] = decodeScalar(bytes, at: &k)
+                    }
+                    count += 1
+                }
+            }
+        }
+    }
+
+    /// The scalar of valid UTF-8 that starts at `k`, a lead byte, and moves
+    /// `k` past it.
+    private static func decodeScalar(_ bytes: UnsafeBufferPointer<UInt8>, at k: inout Int) -> Unicode.Scalar {
+        let lead = UInt32(bytes[k])
+        let value: UInt32
+        switch lead {
+        case ..<0xE0:
+            value = (lead & 0x1F) << 6 | UInt32(bytes[k + 1] & 0x3F)
+            k += 2
+        case ..<0xF0:
+            value = (lead & 0x0F) << 12 | UInt32(bytes[k + 1] & 0x3F) << 6 | UInt32(bytes[k + 2] & 0x3F)
+            k += 3
+        default:
+            value = (lead & 0x07) << 18 | UInt32(bytes[k + 1] & 0x3F) << 12
+                | UInt32(bytes[k + 2] & 0x3F) << 6 | UInt32(bytes[k + 3] & 0x3F)
+            k += 4
+        }
+        return Unicode.Scalar(value).unsafelyUnwrapped
+    }
+
+    // Not generic: without whole-module optimization a generic function is
+    // not specialized for callers in other files, and ran three times slower.
+    static func string(of scalars: [Unicode.Scalar]) -> String { string(of: scalars[...]) }
+
+    static func string(of scalars: ArraySlice<Unicode.Scalar>) -> String {
+        String(unsafeUninitializedCapacity: scalars.count * 4) { bytes in
+            var count = 0
+            for scalar in scalars {
+                if scalar.isASCII {
+                    bytes[count] = UInt8(truncatingIfNeeded: scalar.value)
+                    count += 1
+                } else {
+                    for byte in UTF8.encode(scalar).unsafelyUnwrapped {
+                        bytes[count] = byte
+                        count += 1
+                    }
+                }
+            }
+            return count
+        }
+    }
+
+    /// The most Unicode scalars on one line of `text`.
+    static func longestLine(_ text: String) -> Int {
+        var text = text
+        return text.withUTF8 { bytes in
+            var longest = 0, current = 0
+            for byte in bytes {
+                if byte == 0x0A {
+                    longest = max(longest, current)
+                    current = 0
+                } else if byte & 0xC0 != 0x80 {
+                    current += 1
+                }
+            }
+            return max(longest, current)
+        }
     }
 
     /// Throws `NotText` for a NUL in the first 8 KB, unless a byte order mark
@@ -71,7 +176,7 @@ struct TextSource {
             }
         }
         if text.unicodeScalars.first == "\u{FEFF}" { text.unicodeScalars.removeFirst() }
-        if text.utf8.contains(0x0D) { text = text.replacingOccurrences(of: "\r\n", with: "\n") }
+        if contains(0x0D, in: text) { text = text.replacingOccurrences(of: "\r\n", with: "\n") }
         if truncated, let cut = text.lastIndex(of: "\n") { text = String(text[..<cut]) }
         return (text, note)
     }
@@ -95,7 +200,8 @@ struct TextSource {
     var gutterWidth: Int { String(max(lines.count, 1)).count }
 
     static func writeGutter(_ number: Int, width: Int, into out: NSMutableAttributedString) {
-        out.t(String(format: "%\(width)d  ", number), PreviewStyle.dim)
+        let digits = String(number)
+        out.t(String(repeating: " ", count: max(width - digits.count, 0)) + digits + "  ", PreviewStyle.dim)
     }
 
     /// Cuts what was appended to `out` since `start` down to `maxLineLength`
@@ -114,12 +220,18 @@ struct TextSource {
 
     /// The whole preview for a format that is colored a line at a time.
     /// `color` appends one line, without gutter or line end.
+    ///
+    /// On the first screen only its lines are colored. The header still
+    /// describes every line, so the full render starts with the same text. A
+    /// line not colored counts as cut when it is over `maxLineLength`, as
+    /// renderers append a line as written.
     func document(_ url: URL, facts: [String] = [],
                   color: (_ index: Int, _ line: String, _ out: NSMutableAttributedString) -> Void) -> NSAttributedString {
         let body = NSMutableAttributedString()
         let width = gutterWidth
-        var cutLines = false
-        for (n, line) in lines.enumerated() {
+        let shown = FirstScreen.lines(of: lines.count)
+        var cutLines = lines[shown...].contains { $0.utf16.count > TextSource.maxLineLength }
+        for (n, line) in lines.prefix(shown).enumerated() {
             TextSource.writeGutter(n + 1, width: width, into: body)
             let start = body.length
             color(n, line, body)
@@ -128,7 +240,7 @@ struct TextSource {
         }
         let out = header(url, facts: facts, cutLines: cutLines)
         out.append(body)
-        writeFooter(into: out)
+        if shown == lines.count { writeFooter(into: out) }
         return out
     }
 }

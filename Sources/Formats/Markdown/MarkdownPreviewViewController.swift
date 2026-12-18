@@ -40,8 +40,13 @@ final class PreviewViewController: TextPreviewController {
         let request = request
         rendered = [:]
         toggle.selectedSegment = Mode.preview.rawValue
-        let text = try await text(for: .preview, of: url)
-        if self.request == request, toggle.selectedSegment == Mode.preview.rawValue { display(text) }
+        try await show(rendering: { try MarkdownRenderer.render(url: url) },
+                       isCurrent: { [weak self] in
+                           self?.request == request && self?.toggle.selectedSegment == Mode.preview.rawValue
+                       },
+                       whenComplete: { [weak self] text in
+                           if self?.request == request { self?.rendered[.preview] = text }
+                       })
     }
 
     @objc private func switchMode() {

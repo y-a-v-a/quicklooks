@@ -30,7 +30,7 @@ enum LogRenderer {
             data = data[(newline + 1)...]
         }
         let text = String(decoding: data, as: UTF8.self)
-        var lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        var lines = TextSource.lines(of: TextSource.contains(0x0D, in: text) ? text.replacingOccurrences(of: "\r\n", with: "\n") : text)
         if lines.last == "" { lines.removeLast() }
         var droppedLines = 0
         if lines.count > maxLines {
@@ -45,7 +45,15 @@ enum LogRenderer {
         let body = NSMutableAttributedString()
         let gutter = String(max(lines.count, 1)).count
         var cutLines = false
+        // The first screen colours its own lines, and only reads the level
+        // of the others, which the header counts.
+        let shown = FirstScreen.lines(of: lines.count)
         for (n, line) in lines.enumerated() {
+            guard n < shown else {
+                if let level = classify(line).level?.level { counts[level, default: 0] += 1 }
+                if line.utf16.count > TextSource.maxLineLength { cutLines = true }
+                continue
+            }
             TextSource.writeGutter(n + 1, width: gutter, into: body)
             let lineStart = body.length
             if let level = write(line, into: body) { counts[level, default: 0] += 1 }
@@ -66,12 +74,18 @@ enum LogRenderer {
 
     private enum Level { case error, warning, info, debug }
 
-    private static let levels: [(Level, NSRegularExpression)] = ([
-        (.error, #"\b(FATAL|CRITICAL|CRIT|SEVERE|ERROR|ERR|EMERG|ALERT|PANIC)\b"#),
-        (.warning, #"\b(WARNING|WARN)\b"#),
-        (.info, #"\b(INFO|NOTICE)\b"#),
-        (.debug, #"\b(DEBUG|TRACE|FINE|FINER|FINEST|VERBOSE)\b"#)
-    ] as [(Level, String)]).map { ($0.0, try! NSRegularExpression(pattern: $0.1)) }
+    private static let levelWords: [String: Level] = [
+        "FATAL": .error, "CRITICAL": .error, "CRIT": .error, "SEVERE": .error, "ERROR": .error,
+        "ERR": .error, "EMERG": .error, "ALERT": .error, "PANIC": .error,
+        "WARNING": .warning, "WARN": .warning,
+        "INFO": .info, "NOTICE": .info,
+        "DEBUG": .debug, "TRACE": .debug, "FINE": .debug, "FINER": .debug, "FINEST": .debug, "VERBOSE": .debug
+    ]
+    /// Every level word in one pattern, so a line is searched once. Two words
+    /// cannot both match at one place, each needing a word boundary after
+    /// it, so the first match is the first word of any level.
+    private static let levels = try! NSRegularExpression(
+        pattern: #"\b("# + levelWords.keys.sorted().joined(separator: "|") + #")\b"#)
 
     private static let timestamp = try! NSRegularExpression(pattern:
         #"^\s*\[?(\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}(:\d{2}([.,]\d+)?)?(Z|[+-]\d{2}:?\d{2}| ?[A-Z]{3,4})?|"#
@@ -86,13 +100,42 @@ enum LogRenderer {
     private static let frame = try! NSRegularExpression(pattern: #"^\s+(at |\.\.\. \d+ more)"#)
     private static let quoted = try! NSRegularExpression(pattern: #""[^"\n]{0,400}""#)
 
-    /// Appends one coloured line; returns its level, if it names one.
-    private static func write(_ line: String, into out: NSMutableAttributedString) -> Level? {
+    /// How a line starts and the level it names, if any: all the header
+    /// needs to know about it.
+    private struct Shape {
+        /// The visible part of the line.
+        var whole: NSRange
+        /// The Java Service Wrapper prefix, if there is one.
+        var wrapper: NSRange?
+        /// The line after that prefix.
+        var rest: NSRange
+        /// A stack frame, which names no level.
+        var isFrame: Bool
+        var level: (level: Level, range: NSRange)?
+    }
+
+    private static func classify(_ line: String) -> Shape {
         // Only the part of a line that will be shown is matched: a megabyte
         // of dotted names on one line is quadratic work for these patterns.
         let ns = line as NSString
         let shown = min(ns.length, TextSource.maxLineLength)
         let whole = NSRange(location: 0, length: shown)
+        let prefix = wrapper.firstMatch(in: line, range: whole)?.range
+        let rest = prefix.map { NSRange(location: $0.length, length: shown - $0.length) } ?? whole
+        if frame.firstMatch(in: line, range: rest) != nil {
+            return Shape(whole: whole, wrapper: prefix, rest: rest, isFrame: true)
+        }
+        let head = NSRange(location: rest.location, length: min(rest.length, 200))
+        let level = levels.firstMatch(in: line, range: head).flatMap { match in
+            levelWords[ns.substring(with: match.range)].map { (level: $0, range: match.range) }
+        }
+        return Shape(whole: whole, wrapper: prefix, rest: rest, isFrame: false, level: level)
+    }
+
+    /// Appends one coloured line; returns its level, if it names one.
+    private static func write(_ line: String, into out: NSMutableAttributedString) -> Level? {
+        let shape = classify(line)
+        let whole = shape.whole
         let styled = NSMutableAttributedString(string: line, attributes: [
             .font: PreviewStyle.mono, .foregroundColor: PreviewStyle.plain
         ])
@@ -101,29 +144,18 @@ enum LogRenderer {
             if bold { styled.addAttribute(.font, value: PreviewStyle.monoBold, range: r) }
         }
 
-        let unwrapped = wrapper.firstMatch(in: line, range: whole).map {
-            NSRange(location: $0.range.length, length: shown - $0.range.length)
-        } ?? whole
-        if frame.firstMatch(in: line, range: unwrapped) != nil {
+        if shape.isFrame {
             paint(whole, PreviewStyle.dim)
-            paint(unwrapped, PreviewStyle.punct)
+            paint(shape.rest, PreviewStyle.punct)
             out.append(styled)
             return nil
         }
-        var rest = whole
-        if let m = wrapper.firstMatch(in: line, range: whole) {
-            paint(m.range, PreviewStyle.dim)
-            rest = NSRange(location: m.range.length, length: shown - m.range.length)
-        }
+        if let prefix = shape.wrapper { paint(prefix, PreviewStyle.dim) }
         quoted.enumerateMatches(in: line, range: whole) { m, _, _ in if let m { paint(m.range, PreviewStyle.string) } }
         exception.enumerateMatches(in: line, range: whole) { m, _, _ in if let m { paint(m.range, PreviewStyle.error) } }
-        if let m = timestamp.firstMatch(in: line, range: rest) { paint(m.range, PreviewStyle.punct) }
+        if let m = timestamp.firstMatch(in: line, range: shape.rest) { paint(m.range, PreviewStyle.punct) }
 
-        let head = NSRange(location: rest.location, length: min(rest.length, 200))
-        let hit = levels
-            .compactMap { level, regex in regex.firstMatch(in: line, range: head).map { (level, $0.range) } }
-            .min { $0.1.location < $1.1.location }
-        if let (level, range) = hit {
+        if let (level, range) = shape.level {
             switch level {
             case .error: paint(range, PreviewStyle.error, bold: true)
             case .warning: paint(range, PreviewStyle.literal, bold: true)
@@ -132,6 +164,6 @@ enum LogRenderer {
             }
         }
         out.append(styled)
-        return hit?.0
+        return shape.level?.level
     }
 }

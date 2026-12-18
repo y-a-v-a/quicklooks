@@ -39,9 +39,15 @@ enum JSONRenderer {
                 let value = try JSONParser.parse(text)
                 summary = describe(value)
                 var writer = JSONWriter(sortKeys: false)
+                writer.lineBudget = FirstScreen.current?.lines
                 writer.write(value, into: body)
-                body.t("\n", PreviewStyle.punct)
-                truncated = writer.truncated
+                if writer.stopped {
+                    FirstScreen.current?.stop()
+                    truncated = value.hasMoreNodes(than: writer.maxNodes)
+                } else {
+                    body.t("\n", PreviewStyle.punct)
+                    truncated = writer.truncated
+                }
             } catch let strict as JSONParser.Failure {
                 if let lines = JSONLRenderer.renderIfJSONL(data: data, url: url, totalBytes: totalBytes, partial: false) {
                     return lines
