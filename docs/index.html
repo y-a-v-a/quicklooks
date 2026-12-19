@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>quicklooks — Quick Look previews for config and data formats on macOS</title>
+  <meta name="description" content="Space-bar previews for the config and data formats macOS leaves blank or renders plain, syntax colored, installed to ~/Applications.">
+  <meta property="og:title" content="quicklooks — Quick Look previews for config and data formats on macOS">
+  <meta property="og:description" content="Space-bar previews for the config and data formats macOS leaves blank or renders plain, syntax colored.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://y-a-v-a.github.io/quicklooks/">
+  <meta property="og:image" content="https://y-a-v-a.github.io/quicklooks/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --primary: #060606;
+      --secondary: #5f6270;
+      --background: #ffffff;
+      --secondary-bg: #f7f7f9;
+      --link: #2c65cf;
+      --border: #e4e4e8;
+      --code-bg: #f5f5f8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary: #fbfbfc;
+        --secondary: #a0a2ad;
+        --background: #18191d;
+        --secondary-bg: #25262a;
+        --link: #4c8ef8;
+        --border: #42444e;
+        --code-bg: #1f1f24;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; font-size: 16px; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 1em;
+      line-height: 1.6;
+      color: var(--primary);
+      background: var(--background);
+    }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .layout { max-width: 1060px; margin: 0 auto; display: flex; gap: 3em; padding: 0 2em; }
+    nav {
+      position: sticky; top: 0; align-self: flex-start;
+      height: 100vh; padding: 4em 0; flex: 0 0 13em;
+      font-size: 1em; overflow-y: auto;
+    }
+    nav .brand {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 600; font-size: 1.15em; margin-bottom: 1.2em;
+    }
+    nav ul { list-style: none; margin: 0; padding: 0; }
+    nav li { margin: 0.35em 0; }
+    nav a { color: var(--secondary); }
+    nav a:hover { color: var(--primary); text-decoration: none; }
+    nav .sub { padding-left: 0.9em; }
+
+    main { flex: 1 1 auto; min-width: 0; padding: 4em 0 6em; max-width: 46em; }
+    header { margin-bottom: 0.5em; }
+    h1 {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 2.4em; font-weight: 700; margin: 0 0 0.25em; letter-spacing: -0.02em;
+    }
+    h2 {
+      font-size: 1.5em; font-weight: 600; margin: 2.4em 0 0.7em;
+      padding-bottom: 0.35em; border-bottom: 1px solid var(--border);
+      scroll-margin-top: 1em;
+    }
+    h3 { font-size: 1.2em; font-weight: 600; margin: 1.8em 0 0.45em; scroll-margin-top: 1em; }
+    p { margin: 0 0 1em; }
+    .lede { font-size: 1.2em; color: var(--secondary); margin-bottom: 1.2em; }
+    ul, ol { margin: 0 0 1em; padding-left: 1.5em; }
+    li { margin: 0.25em 0; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 1em;
+      background: var(--code-bg);
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--code-bg);
+      border-radius: 6px;
+      padding: 1em;
+      overflow-x: auto;
+      margin: 0 0 1em;
+    }
+    pre code { background: none; padding: 0; line-height: 1.5; }
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1em;
+      background: var(--secondary-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 0.35em;
+      white-space: nowrap;
+    }
+    .table-wrap { overflow-x: auto; margin: 0 0 1em; }
+    table { width: 100%; border-collapse: collapse; font-size: 1em; }
+    th, td { text-align: left; padding: 0.5em 0.75em; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-weight: 600; }
+    .note {
+      background: var(--secondary-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1em 1.25em;
+      margin: 0 0 1em;
+      color: var(--secondary);
+    }
+    .note strong { color: var(--primary); }
+    figure { margin: 0.5em 0 1.25em; }
+    figure img {
+      display: block; width: 100%; height: auto;
+      border: 1px solid var(--border); border-radius: 10px;
+    }
+    figure.narrow img { max-width: 34em; }
+    figcaption { color: var(--secondary); margin-top: 0.4em; }
+    footer {
+      margin-top: 4em;
+      padding-top: 1.5em;
+      border-top: 1px solid var(--border);
+      color: var(--secondary);
+    }
+    @media (max-width: 760px) {
+      .layout { display: block; padding: 0 1.5em; }
+      nav { position: static; height: auto; padding: 2em 0 0; }
+      nav ul { columns: 2; }
+      main { padding-top: 1.5em; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <nav>
+      <div class="brand">quicklooks</div>
+      <ul>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#formats">Supported formats</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="#configuration">Configuration</a></li>
+        <li><a href="#previews">The previews</a></li>
+        <li class="sub"><a href="#text">Text and code</a></li>
+        <li class="sub"><a href="#json">JSON and JSONL</a></li>
+        <li class="sub"><a href="#markup">Plists and XML</a></li>
+        <li class="sub"><a href="#archives">Archives and classes</a></li>
+        <li class="sub"><a href="#sqlite">SQLite</a></li>
+        <li class="sub"><a href="#logs">Logs and ImpEx</a></li>
+        <li class="sub"><a href="#fonts">Web fonts</a></li>
+        <li class="sub"><a href="#markdown">Markdown</a></li>
+        <li class="sub"><a href="#folders">Folders</a></li>
+        <li><a href="#why">Why this is needed</a></li>
+        <li><a href="#troubleshooting">Troubleshooting</a></li>
+        <li><a href="#development">Development</a></li>
+        <li><a href="https://github.com/y-a-v-a/quicklooks">Source on GitHub</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <header>
+        <h1>quicklooks</h1>
+        <p class="lede">
+          Space-bar previews for the config and data formats macOS leaves blank or renders
+          plain, syntax colored. Installed to <code>~/Applications</code>: no sudo, no
+          <code>/Applications</code> clutter, no Xcode project.
+        </p>
+      </header>
+
+      <section id="overview">
+        <h2>Overview</h2>
+        <p>
+          Select a YAML, INI, TOML, JSONL or Dockerfile in Finder, press <kbd>Space</kbd>, and
+          macOS shows an empty pane. quicklooks fills that gap with a set of Quick Look preview
+          extensions inside one small host app, <code>DevQuickLook.app</code>. It also takes over
+          a few formats macOS does preview, but only as plain text, such as JSON, Python, XML and
+          logs.
+        </p>
+        <ul>
+          <li><strong>16 previewers</strong>: config files, source code, data files, archives, Java class files, SQLite databases, web fonts, Markdown and folders.</li>
+          <li><strong>Syntax colored</strong>: monospaced text with keys, strings, numbers and comments each in their own color.</li>
+          <li><strong>Your editor stays the default</strong>: the app declares no document types, so double-clicking a file still opens it in the app you chose.</li>
+          <li><strong>Sandboxed and read-only</strong>: each extension may read the file being previewed and <code>~/.config/quicklooks/</code>, nothing else.</li>
+          <li><strong>Fast on big files</strong>: every previewer reads a bounded part of the file, renders off the main thread, and says in the header when output was cut.</li>
+          <li><strong>Pick and choose</strong>: each previewer can be turned off on its own in System Settings.</li>
+          <li><strong>No Xcode project</strong>: one shell script builds everything with <code>swiftc</code>.</li>
+        </ul>
+        <figure class="narrow">
+          <img src="yaml-preview.png" width="810" height="643"
+               alt="Quick Look previewing a YAML file: keys in blue, strings in red, numbers in purple, comments in green, with a line-number gutter and a header showing the filename, line count and file size.">
+        </figure>
+      </section>
+
+      <section id="formats">
+        <h2>Supported formats</h2>
+        <p>
+          The last column says what macOS shows for that file without quicklooks installed.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Files</th><th>Previewer</th><th>Before</th></tr></thead>
+            <tbody>
+              <tr><td><code>.yaml</code> <code>.yml</code></td><td>YAML</td><td>nothing</td></tr>
+              <tr><td><code>.ini</code> <code>.cfg</code> <code>.config</code> <code>.toml</code></td><td>INI</td><td>nothing</td></tr>
+              <tr><td><code>.json</code></td><td>JSON</td><td>plain built-in preview</td></tr>
+              <tr><td><code>.jsonc</code> <code>.json5</code></td><td>JSON</td><td>nothing</td></tr>
+              <tr><td><code>.jsonl</code> <code>.ndjson</code></td><td>JSONL</td><td>nothing</td></tr>
+              <tr><td><code>*.Dockerfile</code> <code>*.Containerfile</code></td><td>Dockerfile</td><td>nothing</td></tr>
+              <tr><td>dotfiles, <code>Dockerfile</code>, <code>Brewfile</code> and other text without an extension</td><td>Dotfile</td><td>nothing</td></tr>
+              <tr><td><code>.conf</code> <code>.env</code> <code>.tf</code> <code>.lock</code> <code>.properties</code> <code>.service</code> …</td><td>Dotfile</td><td>nothing</td></tr>
+              <tr><td><code>.go</code> <code>.rs</code> <code>.kt</code> <code>.dart</code> <code>.zig</code> <code>.lua</code> <code>.nix</code> <code>.vue</code> <code>.vm</code> <code>.jsp</code> <code>.snap</code> <code>.http</code> <code>.drl</code> …</td><td>Dotfile</td><td>nothing</td></tr>
+              <tr><td><code>.py</code> <code>.php</code> <code>.phtml</code> <code>.js</code> <code>.mjs</code></td><td>Dotfile</td><td>plain built-in preview</td></tr>
+              <tr><td><code>.sql</code></td><td>Dotfile</td><td>plain built-in preview, or nothing</td></tr>
+              <tr><td><code>.sqlite</code> <code>.sqlite3</code> <code>.db</code> <code>.db3</code> <code>.s3db</code> <code>.sl3</code> <code>.gpkg</code> <code>.mbtiles</code></td><td>SQLite</td><td>nothing</td></tr>
+              <tr><td><code>.plist</code> <code>.entitlements</code> <code>.xcprivacy</code> <code>.stringsdict</code></td><td>Plist</td><td>plain built-in preview</td></tr>
+              <tr><td><code>.xml</code></td><td>XML</td><td>plain built-in preview</td></tr>
+              <tr><td><code>.xsd</code> <code>.xsl</code> <code>.xslt</code> <code>.jrxml</code> <code>.wsdl</code> <code>.iml</code> <code>.pom</code></td><td>XML</td><td>nothing</td></tr>
+              <tr><td><code>.zip</code> <code>.jar</code> <code>.war</code> <code>.ear</code> <code>.tar</code> <code>.tgz</code> <code>.tar.gz</code> <code>.gz</code></td><td>Archive</td><td>icon only</td></tr>
+              <tr><td><code>.class</code></td><td>Class file</td><td>icon only</td></tr>
+              <tr><td><code>.impex</code></td><td>ImpEx</td><td>nothing</td></tr>
+              <tr><td><code>.log</code></td><td>Log</td><td>plain built-in preview</td></tr>
+              <tr><td><code>.woff2</code> <code>.woff</code></td><td>Font</td><td>nothing</td></tr>
+              <tr><td><code>.md</code> <code>.markdown</code></td><td>Markdown</td><td>plain built-in preview</td></tr>
+              <tr><td>folders</td><td>Folder</td><td>icon only</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The <a href="https://github.com/y-a-v-a/quicklooks#readme">README</a> lists the
+          content type each previewer claims.
+        </p>
+      </section>
+
+      <section id="install">
+        <h2>Install</h2>
+        <p>
+          quicklooks needs macOS 13 or later and Xcode's command line tools for
+          <code>swiftc</code>. It is developed and verified on macOS 26.5.
+        </p>
+        <h3>Build from source</h3>
+        <pre><code>git clone https://github.com/y-a-v-a/quicklooks.git
+cd quicklooks
+./build-quicklooks.sh
+open ~/Applications/DevQuickLook.app   # run once to register, then quit</code></pre>
+        <p>
+          Then select a file in Finder and press <kbd>Space</kbd>. The previewers are listed under
+          <strong>System Settings → General → Login Items &amp; Extensions → Quick Look</strong>,
+          where you can also turn any of them off.
+        </p>
+        <pre><code>./build-quicklooks.sh --build-only   # build into ./build, do not install
+./build-quicklooks.sh --uninstall    # remove it again
+./build-quicklooks.sh --version      # print the version and stop</code></pre>
+        <h3>Download</h3>
+        <p>
+          Each <a href="https://github.com/y-a-v-a/quicklooks/releases">release</a> also has the
+          built app as a zip and a disk image, with a <code>SHA256SUMS.txt</code>.
+        </p>
+        <div class="note">
+          <strong>Not notarized yet.</strong> macOS blocks the release builds when they are
+          opened from a download. Until they are notarized, building from source as above is the
+          way to install.
+        </div>
+      </section>
+
+      <section id="configuration">
+        <h2>Configuration</h2>
+        <p>
+          Previews use a 14-point monospaced font. To change the size, create
+          <code>~/.config/quicklooks/config.json</code>:
+        </p>
+        <pre><code>mkdir -p ~/.config/quicklooks
+echo '{ "fontSize": 16 }' &gt; ~/.config/quicklooks/config.json
+qlmanage -r &amp;&amp; qlmanage -r cache</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>fontSize</code></td><td><code>14</code></td><td>Text size in points, held to 9–36</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The file is read once when a previewer starts, so reset Quick Look as above after a
+          change. A file that is missing or wrong is ignored, and a setting that is not a number
+          keeps its default.
+        </p>
+      </section>
+
+      <section id="previews">
+        <h2>The previews</h2>
+        <p>
+          All previewers share one color palette and read a bounded part of the file, because
+          macOS stops a preview that takes too long. When output was cut, the header says so.
+        </p>
+
+        <h3 id="text">Text and code</h3>
+        <p>
+          Every line-based format reads at most 4 MB and 5,000 lines. A byte order mark is
+          honored, UTF-16 included. A file that is not UTF-8 is read as Latin-1 and the header
+          says so. A line over 5,000 characters is colored whole, then cut, with a count of what
+          was left out.
+        </p>
+        <ul>
+          <li><strong>YAML, INI and TOML</strong> are highlighted rather than parsed, so a half-written file still shows, one line at a time. INI and TOML share a lexer but treat inline comments differently, so the extension picks the dialect. A <code>.config</code> that starts with <code>&lt;</code>, like .NET's <code>web.config</code>, gets the XML preview.</li>
+          <li><strong>Dockerfiles</strong> follow backslash continuations, BuildKit heredocs (<code>RUN &lt;&lt;EOF</code>) and the <code># escape=</code> directive.</li>
+          <li><strong>Dotfiles</strong> reuse these by name (<code>.gitconfig</code> is INI), or get comments and strings highlighted. Python, SQL, PHP and JavaScript also get their keywords. Minified JavaScript gets line breaks after <code>;</code>, <code>{</code> and <code>}</code>, with strings, comments and regex literals left whole.</li>
+        </ul>
+
+        <h3 id="json">JSON and JSONL</h3>
+        <p>
+          A hand-written parser keeps the key order and the numbers exactly as written, so
+          <code>1.0</code> stays <code>1.0</code>. A <code>.json</code> file keeps its author's
+          key order; JSONL records are sorted by key, so they compare by eye. A malformed document
+          reports the line and column of the error and is still shown. JSONC, like
+          <code>tsconfig.json</code>, is shown as written, comments kept. A <code>.json</code>
+          file that is really JSONL, one record per line, is shown as JSONL.
+        </p>
+
+        <h3 id="markup">Property lists and XML</h3>
+        <p>
+          Property lists are highlighted like markup, with the text inside
+          <code>&lt;key&gt;</code>, <code>&lt;string&gt;</code> and the other value elements
+          colored by element. Binary plists, which is how most of
+          <code>~/Library/Preferences</code> is stored, and OpenStep plists are decoded and shown
+          as XML; the header says when that happened.
+        </p>
+        <p>
+          XML uses the same tokenizer, with attribute names colored. A minified document gets line
+          breaks between tags, indented by depth. SVG still gets Apple's own preview.
+        </p>
+
+        <h3 id="archives">Archives and class files</h3>
+        <p>
+          Archives are listed, never unpacked. A zip keeps its table of contents at the end of the
+          file, so a 3.7 GB zip64 archive lists as fast as a small one. An archive with more than
+          40 entries also gets a size summary per top-level folder. A jar, war or ear shows its
+          manifest and the Java version of up to five sampled classes. A tar is read header by
+          header within a 2-second budget, and a plain <code>.gz</code> shows the original name,
+          its size and, if it is text, its first 200 lines. A damaged archive shows what was read
+          and what went wrong.
+        </p>
+        <p>
+          A <code>.class</code> file is shown as the declaration it compiles from: modifiers,
+          supertypes, fields and method signatures, plus the Java version.
+        </p>
+
+        <h3 id="sqlite">SQLite</h3>
+        <p>
+          The header metadata, then every table with its row count, and the columns, indexes and
+          first 10 rows of the first 20 tables. The database is opened read-only and treated as
+          untrusted. Counting runs under a deadline, so a huge table does not stall the preview.
+          SQLite files without an extension, like Chrome's <code>History</code>, are recognized by
+          their header.
+        </p>
+
+        <h3 id="logs">Logs and ImpEx</h3>
+        <p>
+          Logs are read from the end, the last 1 MB and at most 5,000 lines, since that is where
+          the recent lines are. The level word on each line (<code>ERROR</code>,
+          <code>WARN</code>, <code>SEVERE</code>, …) is colored and counted in the header, and
+          timestamps, exception names and stack frames are picked out.
+        </p>
+        <p>
+          SAP Commerce (Hybris) ImpEx files get their header lines, modifiers,
+          <code>$macro</code> definitions and quoted values colored. A header and its rows line up
+          in columns when the block is small enough.
+        </p>
+
+        <h3 id="fonts">Web fonts</h3>
+        <p>
+          WOFF2 and WOFF fonts are drawn in their own typeface: the name, the alphabet, digits and
+          punctuation, a pangram from 12 to 72 points, and the first 2,000 characters the font
+          maps, each with its code point. A variable font shows each named instance; the
+          copyright, designer and license strings come last. Nothing is installed.
+        </p>
+
+        <h3 id="markdown">Markdown</h3>
+        <p>
+          Markdown is rendered rather than colored: headings, emphasis, links, nested lists, task
+          lists, quotes, GitHub tables with their column alignment, and fenced code colored by its
+          language tag. YAML front matter is shown at the top, and images as their alt text, since
+          a preview cannot load them. Light and dark mode each have their own colors. A
+          <strong>Preview | Source</strong> switch in the top-right corner shows the
+          line-numbered source instead.
+        </p>
+        <div class="note">
+          <strong>Another Markdown previewer winning?</strong> Other apps can ship one too. Turn
+          theirs off under System Settings → General → Login Items &amp; Extensions → Quick Look.
+        </div>
+
+        <h3 id="folders">Folders</h3>
+        <p>
+          Folders are shown like Finder's list view: icon, name and totals on top; Name, Date
+          Modified, Size and Kind below; the path at the bottom. Each subfolder is shown open one
+          level deep.
+        </p>
+        <figure>
+          <img src="folder-preview.png" width="1664" height="1334" loading="lazy"
+               alt="Quick Look previewing the quicklooks folder like Finder's list view: files and subfolders with their date modified, size and kind, subfolders opened one level deep, and the path at the bottom.">
+        </figure>
+        <p>
+          <strong>Show hidden files</strong> adds dotfiles, dimmed; <code>.DS_Store</code> never
+          shows.
+        </p>
+        <figure>
+          <img src="folder-preview-hidden.png" width="1672" height="1336" loading="lazy"
+               alt="The same folder preview with Show hidden files checked: the .git folder and .gitignore appear dimmed at the top of the list.">
+        </figure>
+        <p>
+          Clicking a folder in the path copies its path, escaped for the shell
+          (<code>My\ Files</code>), as dropping it on Terminal does.
+        </p>
+        <figure class="narrow">
+          <img src="folder-preview-copy-path.gif" width="800" height="643" loading="lazy"
+               alt="Animation of clicking a folder in the path bar at the bottom of the folder preview to copy its path.">
+        </figure>
+      </section>
+
+      <section id="why">
+        <h2>Why this is needed</h2>
+        <p>
+          macOS ships a previewer for <code>public.plain-text</code>, and a file gets it by
+          conforming to that type. But <code>public.yaml</code>, <code>com.microsoft.ini</code>
+          and <code>public.toml</code> conform to <code>public.text</code>, the parent, instead.
+          The type resolves, nothing claims it, and you get an empty pane.
+        </p>
+        <p>
+          You cannot fix that by restating the conformance: a type the system declares beats one
+          you import. A Quick Look preview extension names the types it handles directly, so
+          conformance stops mattering. That is what quicklooks does. Formats nothing declares,
+          like JSONL, JSONC and <code>.woff2</code>, are declared by the host app.
+        </p>
+        <p>
+          Dotfiles cannot be declared at all, since a type is matched on extension, never on file
+          name. They resolve to <code>public.data</code>, so the dotfile previewer claims that and
+          checks the content: text gets a preview, anything else is handed back and Quick Look
+          shows its usual icon.
+        </p>
+      </section>
+
+      <section id="troubleshooting">
+        <h2>Troubleshooting</h2>
+        <pre><code>pluginkit -m -p com.apple.quicklook.preview -v | grep devquicklook   # registered?
+qlmanage -p some.yaml                     # preview in a window, stderr visible
+mdls -name kMDItemContentType some.yaml   # confirm the type resolved
+qlmanage -r &amp;&amp; qlmanage -r cache          # previews are cached per file</code></pre>
+        <p>
+          A <code>dyn.ah62d4rv4…</code> content type means macOS has not picked up a declaration.
+          Re-register the app with <code>lsregister -f</code>, then log out and back in: it caches
+          aggressively and does not always win on the first try.
+        </p>
+      </section>
+
+      <section id="development">
+        <h2>Development</h2>
+        <p>
+          An app extension is an <code>Info.plist</code> plus a binary, and <code>swiftc</code>
+          produces both. <code>build-quicklooks.sh</code> builds, signs and installs the host app
+          with one extension per format inside it. Adding a format takes a folder under
+          <code>Sources/Formats/</code> with a renderer and a controller, and one line in the
+          script's <code>EXTENSIONS</code> array.
+        </p>
+        <pre><code>Tests/run.sh             # everything, about a minute
+Tests/run.sh --golden    # only compare the samples with Tests/golden
+Tests/run.sh --update    # rewrite Tests/golden; review the diff</code></pre>
+        <p>
+          The tests render every file in <code>samples/</code> and compare it with a recorded
+          copy, and render damaged copies of each sample to check that nothing crashes. The
+          <a href="https://github.com/y-a-v-a/quicklooks#readme">README</a> covers the build
+          layout, the tests, versioning and releases in full.
+        </p>
+      </section>
+
+      <footer>
+        quicklooks — Quick Look previews for config and data formats on macOS.
+        MIT licensed, see <a href="https://github.com/y-a-v-a/quicklooks/blob/main/LICENSE">LICENSE</a>.
+        <br>
+        Created by <a href="https://www.vincentbruijn.nl">Vincent Bruijn</a>.
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

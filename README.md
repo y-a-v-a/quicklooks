@@ -4,6 +4,8 @@ Space-bar previews for the config and data formats macOS leaves blank or
 renders plain, syntax coloured, installed to `~/Applications` — no sudo, no
 `/Applications` clutter, no Xcode project.
 
+Documentation: <https://y-a-v-a.github.io/quicklooks/>
+
 | Extensions | Type | Previewer | Before |
 | --- | --- | --- | --- |
 | `.yaml` `.yml` | `public.yaml` | `YAMLPreviewer` | nothing |
