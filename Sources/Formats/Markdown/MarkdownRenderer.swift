@@ -18,7 +18,9 @@ enum MarkdownRenderer {
         let text = try TextSource.read(url, maxBytes: maxBytes, maxLines: .max)
         let source = text.lines.joined(separator: "\n")
 
-        let (frontMatter, markdown) = splitFrontMatter(source)
+        let (frontMatter, whole) = splitFrontMatter(source)
+        let cut = firstScreen(of: whole)
+        let markdown = cut ?? whole
         var options = AttributedString.MarkdownParsingOptions(
             allowsExtendedAttributes: true,
             interpretedSyntax: .full,
@@ -41,8 +43,43 @@ enum MarkdownRenderer {
             writer.write(parsed[range], intent: intent)
         }
         writer.finish()
-        text.writeFooter(into: out)
+        if cut == nil { text.writeFooter(into: out) }
         return out
+    }
+
+    /// The start of `markdown` for a first screen: its first
+    /// `FirstScreen.lines` lines, up to the next blank line outside a fenced
+    /// code block, so a paragraph or a fence is not split. Nil when there is
+    /// no first screen, or no such blank line before the end.
+    ///
+    /// Unlike the line-based previewers, this text is parsed: a link whose
+    /// definition comes later, or a list that goes on, shows differently
+    /// until the whole text replaces it.
+    static func firstScreen(of markdown: String) -> String? {
+        guard let screen = FirstScreen.current else { return nil }
+        var fence: (marker: Character, length: Int)?
+        var lineCount = 0
+        var end = markdown.startIndex
+        for line in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
+            lineCount += 1
+            end = line.endIndex
+            let marker = line.drop { $0 == " " }
+            if line.count - marker.count <= 3, let first = marker.first, first == "`" || first == "~" {
+                let run = marker.prefix { $0 == first }.count
+                let rest = marker.dropFirst(run)
+                if let open = fence {
+                    if first == open.marker, run >= open.length, rest.allSatisfy({ $0 == " " || $0 == "\t" }) { fence = nil }
+                } else if run >= 3, first == "~" || !rest.contains("`") {
+                    fence = (first, run)
+                }
+            }
+            guard lineCount >= screen.lines, fence == nil,
+                  line.allSatisfy({ $0 == " " || $0 == "\t" }) else { continue }
+            guard end < markdown.endIndex else { return nil }
+            screen.stop()
+            return String(markdown[..<end])
+        }
+        return nil
     }
 
     /// A `---` block at the very top, as Jekyll, Hugo and Obsidian write it.

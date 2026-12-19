@@ -22,14 +22,18 @@ enum ImpexRenderer {
         let widths = alignment(lines, kinds, maxRows: maxAlignedRows, maxCell: maxCellWidth)
 
         let headers = kinds.filter { $0 == .header }.count
-        return source.document(url, facts: ["\(headers) header\(headers == 1 ? "" : "s")"]) { n, line, body in
-            switch kinds[n] {
-            case .blank: break
-            case .comment: body.t(line, PreviewStyle.comment)
-            case .directive: writeDirective(line, into: body)
-            case .macro: writeMacro(line, into: body)
-            case .continuation: writeContinuation(line, insideQuote: quoted[n], into: body)
-            case .header, .data: writeRow(line, header: kinds[n] == .header, widths: widths[n], into: body)
+        // No first screen: blank rows are left out and cells padded, so the
+        // length of a line not shown yet says nothing of whether it is cut.
+        return FirstScreen.$current.withValue(nil) {
+            source.document(url, facts: ["\(headers) header\(headers == 1 ? "" : "s")"]) { n, line, body in
+                switch kinds[n] {
+                case .blank: break
+                case .comment: body.t(line, PreviewStyle.comment)
+                case .directive: writeDirective(line, into: body)
+                case .macro: writeMacro(line, into: body)
+                case .continuation: writeContinuation(line, insideQuote: quoted[n], into: body)
+                case .header, .data: writeRow(line, header: kinds[n] == .header, widths: widths[n], into: body)
+                }
             }
         }
     }
